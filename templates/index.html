@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - WMS{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block breadcrumb %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Compact Metrics Bar -->
+<div class="metrics-bar">
+    <div class="metric-item">
+        <span class="metric-value">{{ inventory|length }}</span>
+        <span class="metric-label">SKUs</span>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric-item">
+        <span class="metric-value" style="color:var(--success);">{{ inventory | selectattr('available', '>', 0) | list | length }}</span>
+        <span class="metric-label">In Stock</span>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric-item">
+        <span class="metric-value" style="color:var(--warning);">{{ low_stock | length }}</span>
+        <span class="metric-label">Low Stock</span>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric-item">
+        <span class="metric-value" style="color:var(--accent-blue);">{{ active_shipments | length }}</span>
+        <span class="metric-label">Active Shipments</span>
+    </div>
+</div>
+
+<!-- Low Stock Alerts -->
+{% if low_stock %}
+<div class="alert alert-warning animate-in">
+    <i class="fas fa-exclamation-triangle"></i>
+    <div><strong>Low Stock Alert:</strong> {{ low_stock | length }} item(s) at or below reorder level.</div>
+</div>
+{% endif %}
+
+{% if dashboard_alerts %}
+<div class="stats-row" style="margin-bottom:1rem;">
+    <div class="stat-card {% if dashboard_alerts.missing_load_diagrams %}amber{% else %}green{% endif %} animate-in">
+        <div class="stat-card-top"><div class="stat-icon"><i class="fas fa-drafting-compass"></i></div></div>
+        <div class="stat-value">{{ dashboard_alerts.missing_load_diagrams }}</div>
+        <div class="stat-label">Missing Diagrams</div>
+    </div>
+    <div class="stat-card {% if dashboard_alerts.invalid_weights %}amber{% else %}green{% endif %} animate-in">
+        <div class="stat-card-top"><div class="stat-icon"><i class="fas fa-weight-hanging"></i></div></div>
+        <div class="stat-value">{{ dashboard_alerts.invalid_weights }}</div>
+        <div class="stat-label">Invalid Weights</div>
+    </div>
+    <div class="stat-card {% if dashboard_alerts.unconfirmed_crew_loads %}amber{% else %}green{% endif %} animate-in">
+        <div class="stat-card-top"><div class="stat-icon"><i class="fas fa-user-check"></i></div></div>
+        <div class="stat-value">{{ dashboard_alerts.unconfirmed_crew_loads }}</div>
+        <div class="stat-label">Unconfirmed Loads</div>
+    </div>
+    <div class="stat-card blue animate-in">
+        <div class="stat-card-top"><div class="stat-icon"><i class="fas fa-calendar-day"></i></div></div>
+        <div class="stat-value">{{ dashboard_alerts.upcoming_shipments }}</div>
+        <div class="stat-label">Pickup Next 7 Days</div>
+    </div>
+    <div class="stat-card {% if dashboard_alerts.backup_status.ok %}green{% else %}red{% endif %} animate-in">
+        <div class="stat-card-top"><div class="stat-icon"><i class="fas fa-database"></i></div></div>
+        <div class="stat-value">{% if dashboard_alerts.backup_status.age_hours is not none %}{{ "%.0f"|format(dashboard_alerts.backup_status.age_hours) }}h{% else %}--{% endif %}</div>
+        <div class="stat-label">Latest Backup</div>
+    </div>
+</div>
+{% if not dashboard_alerts.backup_status.ok %}
+<div class="alert alert-warning animate-in">
+    <i class="fas fa-database"></i>
+    <div><strong>Backup Alert:</strong> {{ dashboard_alerts.backup_status.message }}.</div>
+</div>
+{% endif %}
+{% endif %}
+
+<!-- Phase 6: Travel Budget Card (admin/manager only) -->
+{% if travel_budget_data %}
+<div class="card animate-in" style="border-left: 3px solid var(--accent-blue); margin-bottom: 1rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-plane-departure" style="color:var(--accent-blue);"></i> Travel Budget</span>
+        <a href="{{ url_for('report_travel') }}" style="font-size: 0.85rem; color: var(--accent-blue); text-decoration: none;">Full Report →</a>
+    </div>
+    <div class="card-body-np">
+        {% if travel_budget_data.alert_warnings %}
+        <div style="margin-bottom: 1rem;">
+            {% for w in travel_budget_data.alert_warnings %}
+            <div class="alert" style="{% if w.over_budget %}border-left: 3px solid var(--danger); background: rgba(239,68,68,0.05);{% else %}border-left: 3px solid var(--warning); background: rgba(245,158,11,0.05);{% endif %} padding: 0.5rem 0.75rem; margin-bottom: 0.35rem; font-size: 0.9rem;">
+                <i class="fas" style="{% if w.over_budget %}fa-circle-exclamation; color:var(--danger){% else %}fa-triangle-exclamation; color:var(--warning){% endif %};"></i>
+                {{ w.route_code }}: ${"{:,.2f}"|format(w.actual)} / ${"{:,.2f}"|format(w.threshold)} budget ({{ w.pct }}%)
+                {% if w.over_budget %}<span style="color:var(--danger); font-weight:600;"> OVER BUDGET</span>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if travel_budget_data.upcoming_events %}
+        <table class="mobile-cards" style="font-size: 0.9rem;">
+            <thead>
+                <tr><th>Route</th><th>Departure</th><th>Employees</th><th>Est. Cost</th></tr>
+            </thead>
+            <tbody>
+                {% for e in travel_budget_data.upcoming_events %}
+                <tr>
+                    <td><a href="{{ url_for('report_route_summary', code=e.route_code) }}" style="color:var(--accent-blue); font-weight:600;">{{ e.route_code }}</a></td>
+                    <td>{{ e.earliest_departure }}</td>
+                    <td>{{ e.emp_count }}</td>
+                    <td>${"{:,.2f}"|format(e.total_cost)}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div style="margin-top: 0.75rem; font-size: 0.9rem; color: var(--text-muted);">
+            Total Upcoming: <strong style="color:var(--accent-blue);">${"{:,.2f}"|format(travel_budget_data.total_upcoming_cost)}</strong>
+        </div>
+        {% else %}
+        <p style="padding: 0.5rem 0; color: var(--text-muted); font-size: 0.9rem;">No upcoming travel events with cost data.</p>
+        {% endif %}
+
+        <a href="{{ url_for('alert_settings') }}" class="btn btn-sm" style="margin-top: 0.75rem; padding: 0.3rem 0.75rem; font-size: 0.8rem;">
+            <i class="fas fa-bell"></i> Set Budget Alerts
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<!-- Collapsible: Current Inventory -->
+<div class="collapsible-section animate-in" style="animation-delay: 0.05s;">
+    <button class="section-header" type="button" data-section-toggle="inventory">
+        <span><i class="fas fa-warehouse" style="color:var(--accent-blue); margin-right:0.5rem;"></i> Current Inventory</span>
+        <span class="section-count">{{ inventory|length }} items</span>
+        <i class="fas fa-chevron-down section-chevron"></i>
+    </button>
+    <div id="inventory-body" class="section-body">
+        <!-- Category Filters -->
+        <div style="padding: 0.75rem 1.25rem 0;">
+            <div class="filter-bar">
+                <button class="filter-btn active" type="button" data-inventory-category="all"><i class="fas fa-layer-group"></i> All</button>
+                {% for category in inventory|map(attribute='category')|reject('none')|unique|sort %}
+                <button class="filter-btn" type="button" data-inventory-category="{{ category }}">{{ category|replace('_', ' ')|title }}</button>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Search -->
+        <div style="padding: 0.75rem 1.25rem;">
+            <div class="search-bar">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInventory" placeholder="Search items...">
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="card-body-np">
+            <div class="table-wrapper">
+                <table class="mobile-cards">
+                    <thead>
+                        <tr>
+                            <th>SKU</th>
+                            <th>Item Name</th>
+                            <th>Category</th>
+                            <th>Crate</th>
+                            <th>Unit Wt</th>
+                            <th>In Stock</th>
+                            <th>Available</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in inventory %}
+                        {% set available = item.quantity_in_stock - (item.quantity_shipped_out or 0) %}
+                        <tr class="inventory-row" data-category="{{ item.category }}">
+                            <td><code>{{ item.sku }}</code></td>
+                            <td><strong>{{ item.name }}</strong></td>
+                            <td><span class="badge badge-blue">{{ item.category|capitalize }}</span></td>
+                            <td>{% if item.crate_color %}<span class="crate-{{ item.crate_color.lower().split()[0] }}">{{ item.crate_color }}</span>{% else %}<span style="color:var(--text-muted);">—</span>{% endif %}</td>
+                            <td>{{ "%.0f"|format(item.unit_weight_lbs) }} lbs</td>
+                            <td><strong>{{ item.quantity_in_stock }}</strong></td>
+                            <td class="{% if available <= 0 %}stock-out{% elif available <= (item.reorder_level or 5) %}stock-low{% else %}stock-ok{% endif %}">
+                                {{ available }}
+                            </td>
+                            <td>
+                                {% if available <= 0 %}
+                                    <span class="badge badge-red"><i class="fas fa-times-circle"></i> Out</span>
+                                {% elif available <= (item.reorder_level or 5) %}
+                                    <span class="badge badge-amber"><i class="fas fa-exclamation-circle"></i> Low</span>
+                                {% else %}
+                                    <span class="badge badge-green"><i class="fas fa-check-circle"></i> OK</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button class="btn btn-ghost btn-sm" type="button" data-adjust-stock data-item-id="{{ item.id }}" data-sku="{{ item.sku }}" title="Adjust Stock">
+                                    <i class="fas fa-sliders"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Collapsible: Active Shipments -->
+<div class="collapsible-section animate-in" style="animation-delay: 0.15s;">
+    <button class="section-header" type="button" data-section-toggle="shipments">
+        <span><i class="fas fa-truck-fast" style="color:var(--accent-blue); margin-right:0.5rem;"></i> Active Shipments</span>
+        <span class="section-count">{{ active_shipments|length }} shipments</span>
+        <a href="{{ url_for('shipments_list') }}" class="btn btn-ghost btn-sm" style="margin-left:auto;">View All <i class="fas fa-arrow-right"></i></a>
+        <i class="fas fa-chevron-down section-chevron"></i>
+    </button>
+    <div id="shipments-body" class="section-body">
+        <div class="card-body-np">
+            <div class="table-wrapper">
+                <table class="mobile-cards">
+                    <thead>
+                        <tr>
+                            <th>BOL #</th>
+                            <th>Route</th>
+                            <th>Destination</th>
+                            <th>Total Weight</th>
+                            <th>Status</th>
+                            <th>Date Created</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in active_shipments %}
+                        <tr>
+                            <td><code>{{ s.bol_number or '—' }}</code></td>
+                            <td><strong style="color:var(--accent-blue);">{{ s.route_code }}</strong></td>
+                            <td>{{ s.consignee_name or '—' }}</td>
+                            <td>{{ "%.0f"|format(s.total_weight_lbs) }} lbs</td>
+                            <td>
+                                <span class="badge badge-{{ {'draft':'amber','picked_up':'blue','in_transit':'purple','received':'green','delivered':'green'}[s.status] or 'blue' }}">
+                                    <span class="status-dot {{ {'draft':'amber','picked_up':'blue','in_transit':'purple','received':'green','delivered':'green'}[s.status] or 'blue' }}"></span>
+                                    {{ s.status|replace('_',' ')|title }}
+                                </span>
+                            </td>
+                            <td>{{ s.created_at[:10] if s.created_at else '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/pages/index-dashboard.js') }}"></script>
+
+{% endblock %}

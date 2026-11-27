@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}WMS{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- ===== SIDEBAR ===== -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <a href="{{ url_for('index') }}" class="sidebar-logo">
+                    <div class="sidebar-logo-text">
+                        <span class="brand">WMS</span>
+                    </div>
+                </a>
+
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section">
+                    <div class="nav-section-title">Main</div>
+                    <a href="{{ url_for('index') }}" class="nav-item {% if request.endpoint == 'index' %}active{% endif %}">
+                        <i class="fas fa-chart-pie"></i>
+                        <span>Dashboard</span>
+                    </a>
+                    <a href="{{ url_for('reporting') }}" class="nav-item {% if request.endpoint == 'reporting' %}active{% endif %}">
+                        <i class="fas fa-chart-bar"></i>
+                        <span>Reporting</span>
+                    </a>
+                    <a href="{{ url_for('receiving_logs') }}" class="nav-item {% if request.endpoint == 'receiving_logs' %}active{% endif %}">
+                        <i class="fas fa-clipboard-list"></i>
+                        <span>Receiving Logs</span>
+                    </a>
+                    <a href="{{ url_for('shipments_list') }}" class="nav-item {% if request.endpoint == 'shipments_list' %}active{% endif %}">
+                        <i class="fas fa-truck-fast"></i>
+                        <span>Shipments</span>
+                        {% set active_count = shipments | selectattr('status', 'equalto', 'draft') | list | length if shipments else 0 %}
+                        {% if active_count > 0 %}
+                        <span class="nav-badge warning">{{ active_count }}</span>
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('new_shipment') }}" class="nav-item">
+                        <i class="fas fa-file-circle-plus"></i>
+                        <span>New BOL</span>
+                    </a>
+                </div>
+
+                <!-- People section — admin/manager only -->
+                {% if current_user and current_user.role in ('admin', 'manager') %}
+                <div class="nav-section">
+                    <div class="nav-section-title">People</div>
+                    <a href="{{ url_for('employees_list') }}" class="nav-item {% if request.endpoint == 'employees_list' or request.endpoint.startswith('new_employee') or request.endpoint.startswith('edit_employee') %}active{% endif %}">
+                        <i class="fas fa-users"></i>
+                        <span>Employees</span>
+                    </a>
+                    <a href="{{ url_for('route_assignments') }}" class="nav-item {% if request.endpoint == 'route_assignments' or request.endpoint.startswith('employee_account') %}active{% endif %}">
+                        <i class="fas fa-route"></i>
+                        <span>Route Assignments</span>
+                    </a>
+                    <a href="{{ url_for('travel_summary', route_code='DEMO-01') }}" class="nav-item {% if request.endpoint == 'travel_summary' or request.endpoint.startswith('new_travel_booking') %}active{% endif %}">
+                        <i class="fas fa-plane-departure"></i>
+                        <span>Travel</span>
+                    </a>
+                </div>
+
+                <!-- Reports section — admin/manager only -->
+                {% if current_user and current_user.role in ('admin', 'manager') %}
+                <div class="nav-section">
+                    <div class="nav-section-title">Reports</div>
+                    <a href="{{ url_for('report_travel') }}" class="nav-item {% if request.endpoint == 'report_travel' or request.endpoint.startswith('report_') %}active{% endif %}">
+                        <i class="fas fa-chart-line"></i>
+                        <span>Travel Costs</span>
+                    </a>
+                    <a href="{{ url_for('report_utilization') }}" class="nav-item {% if request.endpoint == 'report_utilization' %}active{% endif %}">
+                        <i class="fas fa-users-gear"></i>
+                        <span>Utilization</span>
+                    </a>
+                    <a href="{{ url_for('alert_settings') }}" class="nav-item {% if request.endpoint == 'alert_settings' %}active{% endif %}">
+                        <i class="fas fa-bell"></i>
+                        <span>Budget Alerts</span>
+                    </a>
+                </div>
+                {% endif %}
+                {% endif %}
+
+                <!-- Crew section — worker only -->
+                {% if current_user and current_user.role == 'worker' %}
+                <div class="nav-section">
+                    <div class="nav-section-title">My Work</div>
+                    <a href="{{ url_for('crew_dashboard') }}" class="nav-item {% if request.endpoint == 'crew_dashboard' or request.endpoint.startswith('crew_') and not request.endpoint.startswith('crew_flights') %}active{% endif %}">
+                        <i class="fas fa-tachometer-alt"></i>
+                        <span>My Dashboard</span>
+                    </a>
+                    <a href="{{ url_for('crew_flights') }}" class="nav-item {% if request.endpoint == 'crew_flights' %}active{% endif %}">
+                        <i class="fas fa-plane-departure"></i>
+                        <span>My Flights</span>
+                    </a>
+                </div>
+                {% endif %}
+
+                <div class="nav-section">
+                    <div class="nav-section-title">Tools</div>
+                    <a href="{{ url_for('bulk_shipment') }}" class="nav-item {% if request.endpoint == 'bulk_shipment' %}active{% endif %}">
+                        <i class="fas fa-truck-loading"></i>
+                        <span>Bulk Splitter</span>
+                    </a>
+                    {% if current_user and current_user.role in ('admin', 'manager') %}
+                    <a href="{{ url_for('compliance_dashboard') }}" class="nav-item {% if request.endpoint == 'compliance_dashboard' %}active{% endif %}">
+                        <i class="fas fa-shield-halved"></i>
+                        <span>Compliance</span>
+                    </a>
+                    {% endif %}
+                    <a href="{{ url_for('scan_page') }}" class="nav-item {% if request.endpoint == 'scan_page' %}active{% endif %}">
+                        <i class="fas fa-barcode"></i>
+                        <span>Scan</span>
+                    </a>
+                    <a href="{{ url_for('developer_portal') }}" class="nav-item {% if request.endpoint == 'developer_portal' %}active{% endif %}">
+                        <i class="fas fa-code"></i>
+                        <span>Dev Portal</span>
+                    </a>
+                </div>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-footer-info">
+                    <div class="sidebar-avatar">{{ (current_user.full_name[0] if current_user and current_user.full_name else 'U')|upper }}</div>
+                    <div class="sidebar-user-info">
+                        <div class="sidebar-user-name">{{ current_user.full_name if current_user and current_user.full_name else 'User' }}</div>
+                        <div class="sidebar-user-role">{{ (current_user.role or 'worker')|replace('_', ' ')|title if current_user else 'Guest' }}</div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+        <!-- Sidebar Backdrop Overlay -->
+        <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+        <!-- ===== MAIN CONTENT ===== -->
+        <div class="main-content">
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <div class="top-bar-left">
+                    <button class="mobile-toggle" type="button" data-action="toggle-sidebar">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <div>
+                        <div class="page-title">{% block page_title %}Dashboard{% endblock %}</div>
+                        <div class="breadcrumb">
+                            <a href="{{ url_for('index') }}">Home</a>
+                            <span class="breadcrumb-sep">/</span>
+                            <span>{% block breadcrumb %}Dashboard{% endblock %}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="top-bar-right">
+                    <a href="{{ url_for('new_shipment') }}" class="btn btn-primary btn-sm" style="padding:0.45rem 1rem; font-size:0.8rem;">
+                        <i class="fas fa-plus"></i> New BOL
+                    </a>
+                    <a href="{{ url_for('bulk_shipment') }}" class="btn btn-warning btn-sm" style="padding:0.45rem 1rem; font-size:0.8rem;">
+                        <i class="fas fa-truck-loading"></i> Bulk
+                    </a>
+                </div>
+            </div>
+
+            <!-- Page Content -->
+            <div class="page-content">
+                {% block content %}{% endblock %}
+            </div>
+
+            <!-- Footer -->
+            <div class="footer">
+                Warehouse Management System
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock Adjustment Modal -->
+    <div id="stockModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Adjust Stock</h3>
+                <button class="modal-close" type="button" data-action="close-stock-modal"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <p id="modalItemName" style="color:var(--text-secondary); margin-bottom:1.25rem; font-size:0.9rem;"></p>
+                <div class="form-group">
+                    <label>Quantity Change (+ or -)</label>
+                    <input type="number" id="stockQtyChange" class="form-control" placeholder="+50 or -10">
+                </div>
+                <div class="form-group">
+                    <label>Note</label>
+                    <input type="text" id="stockNote" class="form-control" placeholder="e.g., Cycle count correction">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" type="button" data-action="close-stock-modal">Cancel</button>
+                <button class="btn btn-primary" type="button" data-action="confirm-stock-update"><i class="fas fa-check"></i> Save</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
+</body>
+</html>

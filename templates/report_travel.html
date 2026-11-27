@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Travel Cost Report - WMS{% endblock %}
+{% block page_title %}<i class="fas fa-plane-departure"></i> Travel Cost Report{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Dashboard</a> / <span>Travel Costs</span>{% endblock %}
+
+{% block content %}
+<!-- Budget Alert Warnings -->
+{% if alert_data %}
+<div style="margin-bottom: 1.5rem;">
+    {% for a in alert_data %}
+    <div class="alert" style="{% if not a.over_budget and a.alert_level != 'critical' %}border-left: 3px solid var(--accent-amber);{% else %}border-left: 3px solid var(--accent-red);{% endif %} background: {% if a.over_budget %}rgba(239,68,68,0.05){% elif a.alert_level == 'critical' %}rgba(239,68,68,0.05){% else %}rgba(245,158,11,0.05){% endif %}; padding: 0.75rem 1rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.75rem;">
+        <i class="fas" style="{% if a.over_budget %}fa-circle-exclamation{% elif a.alert_level == 'critical' %}fa-triangle-exclamation{% else %}fa-info-circle{% endif %}; color: {% if a.over_budget or a.alert_level == 'critical' %}var(--accent-red){% else %}var(--accent-amber){% endif %}; font-size: 1.2rem;"></i>
+        <div style="flex: 1;">
+            <strong>{{ a.route_code }}</strong>: ${"{:,.2f}"|format(a.actual)} / ${"{:,.2f}"|format(a.threshold)} budget ({{ a.pct_of_budget }}%)
+            {% if a.over_budget %} — <span style="color:var(--accent-red); font-weight:600;">OVER BUDGET</span>{% endif %}
+        </div>
+        <a href="{{ url_for('report_route_summary', code=a.route_code) }}" class="btn btn-sm" style="padding: 0.25rem 0.75rem; font-size: 0.8rem;">View Details</a>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Action Bar -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem;">
+    <h2 style="margin: 0; font-size: 1.1rem; color: var(--text-muted);">All Reports</h2>
+    <div style="display: flex; gap: 0.5rem;">
+        <a href="{{ url_for('report_utilization') }}" class="btn btn-outline" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+            <i class="fas fa-chart-bar"></i> Utilization Report
+        </a>
+        <a href="{{ url_for('alert_settings') }}" class="btn btn-outline" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+            <i class="fas fa-bell"></i> Budget Alerts
+        </a>
+        <a href="{{ url_for('report_travel', csv=1) }}" class="btn btn-outline" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+            <i class="fas fa-file-csv"></i> Export CSV
+        </a>
+    </div>
+</div>
+
+<!-- Spend by Route -->
+<div class="card animate-in" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-route" style="color:var(var(--accent-blue));"></i> Spend by Route / Event</span>
+    </div>
+    <div class="card-body-np">
+        {% if spend_by_route %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Route Code</th>
+                    <th>Employees</th>
+                    <th>Total Cost</th>
+                    <th>Booked</th>
+                    <th>Quoted</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in spend_by_route %}
+                <tr>
+                    <td><a href="{{ url_for('report_route_summary', code=r.route_code) }}" style="color:var(var(--accent-blue)); font-weight:600;">{{ r.route_code }}</a></td>
+                    <td>{{ r.emp_count }}</td>
+                    <td>${"{:,.2f}"|format(r.total_cost)}</td>
+                    <td style="color:var(--accent-green);">${"{:,.2f}"|format(r.booked_cost)}</td>
+                    <td style="color:var(--accent-amber);">${"{:,.2f}"|format(r.quoted_cost)}</td>
+                    <td><a href="{{ url_for('travel_summary', route_code=r.route_code) }}" title="View Travel"><i class="fas fa-eye" style="color:var(--text-muted);"></i></a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No travel booking data available yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Spend by Employee -->
+<div class="card animate-in" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-users" style="color:var(var(--accent-blue));"></i> Per-Employee Totals</span>
+    </div>
+    <div class="card-body-np">
+        {% if spend_by_employee %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Employee</th>
+                    <th>Role</th>
+                    <th>Events</th>
+                    <th>Total Cost</th>
+                    <th>Booked</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in spend_by_employee %}
+                <tr>
+                    <td><a href="{{ url_for('employee_account', emp_id=e.id) }}" style="color:var(var(--accent-blue));">{{ e.first_name }} {{ e.last_name }}</a></td>
+                    <td>{{ e.role|title }}</td>
+                    <td>{{ e.event_count or 0 }}</td>
+                    {% if e.total_cost %}
+                    <td>${"{:,.2f}"|format(e.total_cost)}</td>
+                    <td style="color:var(--accent-green);">${"{:,.2f}"|format(e.booked_cost)}</td>
+                    {% else %}
+                    <td>&mdash;</td>
+                    <td>&mdash;</td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No employee travel data available yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Airline Breakdown -->
+<div class="card animate-in" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-plane" style="color:var(--accent-blue);"></i> Airline Cost Comparison</span>
+    </div>
+    <div class="card-body-np">
+        {% if airline_breakdown %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Airline</th>
+                    <th>Trips</th>
+                    <th>Avg Cost</th>
+                    <th>Total Cost</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in airline_breakdown %}
+                <tr>
+                    <td><strong>{{ a.airline }}</strong></td>
+                    <td>{{ a.trip_count }}</td>
+                    <td>${"{:,.2f}"|format(a.avg_cost)}</td>
+                    <td>${"{:,.2f}"|format(a.total_cost)}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No airline data available yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- All Bookings Detail -->
+<div class="card animate-in">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-list" style="color:var(--accent-green);"></i> All Travel Bookings</span>
+    </div>
+    <div class="card-body-np">
+        {% if all_bookings %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Employee</th>
+                    <th>Route</th>
+                    <th>Trip Type</th>
+                    <th>Airline / Flight</th>
+                    <th>Departure</th>
+                    <th>Status</th>
+                    <th>Cost</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in all_bookings %}
+                <tr>
+                    <td>{{ b.first_name }} {{ b.last_name }}</td>
+                    <td><strong style="color:var(var(--accent-blue));">{{ b.route_code }}</strong></td>
+                    <td>{{ b.trip_type|title }}</td>
+                    <td>{{ b.airline or '&mdash;' }} / {{ b.flight_number or '&mdash;' }}</td>
+                    <td>{{ b.departure_date if b.departure_date else '&mdash;' }}<br><small style="color:var(--text-muted);">{{ b.departure_time or '' }}</small></td>
+                    <td><span class="badge badge-{{ {'booked':'green','quoted':'amber','cancelled':'red','no-fly':'gray'}[b.status] or 'blue' }}">{{ b.status|title }}</span></td>
+                    {% if b.cost %}
+                    <td>${"{:,.2f}"|format(b.cost)}</td>
+                    {% else %}
+                    <td>&mdash;</td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No travel bookings recorded yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

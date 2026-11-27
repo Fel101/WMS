@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}New Travel Booking — WMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('route_assignments') }}" style="color: var(var(--accent-blue)); text-decoration: none; font-size: 0.9rem;">
+            <i class="fas fa-arrow-left"></i> Back to Route Assignments
+        </a>
+        <h1><i class="fas fa-plane-departure"></i> New Travel Booking</h1>
+    </div>
+</div>
+
+<div style="max-width: 700px;">
+    <form method="POST" class="card">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <!-- Trip Type -->
+        <div class="form-group">
+            <label for="trip_type">Trip Type *</label>
+            <select id="trip_type" name="trip_type" required>
+                <option value="outbound" {% if request.args.get('route') %}selected{% endif %}>Outbound (Going)</option>
+                <option value="return">Return (Coming Back)</option>
+            </select>
+        </div>
+
+        <!-- Employee & Route -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+                <label for="employee_id">Employee *</label>
+                <select id="employee_id" name="employee_id" required>
+                    <option value="">— Select —</option>
+                    {% for emp in employees %}
+                    <option value="{{ emp.id }}" {% if request.args.get('emp') == emp.id|string %}selected{% endif %}>
+                        {{ emp.first_name }} {{ emp.last_name }} ({{ emp.role|replace('_', ' ')|title }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="route_code">Route Code *</label>
+                <select id="route_code" name="route_code" required>
+                    <option value="">— Select —</option>
+                    {% for r in routes %}
+                    <option value="{{ r }}" {% if request.args.get('route') == r %}selected{% endif %}>{{ r }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <!-- Flight Info -->
+        <h3 style="margin-top: 1.5rem; margin-bottom: 0.75rem;"><i class="fas fa-plane"></i> Flight Details</h3>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1rem;">
+            <div class="form-group">
+                <label for="airline">Airline</label>
+                <input type="text" id="airline" name="airline" placeholder="e.g., Allegiant, Southwest">
+            </div>
+            <div class="form-group">
+                <label for="flight_number">Flight Number</label>
+                <input type="text" id="flight_number" name="flight_number" placeholder="e.g., G4 2236">
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.75rem; align-items: end;">
+            <div class="form-group">
+                <label for="departure_airport">Departure Airport</label>
+                <input type="text" id="departure_airport" name="departure_airport" placeholder="IND" maxlength="3" style="text-transform: uppercase;" value="{{ request.args.get('dep', '')|upper }}">
+            </div>
+            <span class="fw-semibold">→</span>
+            <div class="form-group">
+                <label for="arrival_airport">Arrival Airport</label>
+                <input type="text" id="arrival_airport" name="arrival_airport" placeholder="FLL" maxlength="3" style="text-transform: uppercase;" value="{{ request.args.get('arr', '')|upper }}">
+            </div>
+        </div>
+
+        <!-- Dates -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+                <label for="departure_date">Departure Date</label>
+                <input type="date" id="departure_date" name="departure_date">
+            </div>
+            <div class="form-group">
+                <label for="departure_time">Departure Time</label>
+                <input type="time" id="departure_time" name="departure_time">
+            </div>
+        </div>
+
+        <!-- Return Fields (hidden by default) -->
+        <div id="returnFields" style="display: none;">
+            <h3 style="margin-top: 1rem; margin-bottom: 0.75rem;"><i class="fas fa-plane-arrival"></i> Return Flight</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="form-group">
+                    <label for="return_date">Return Date</label>
+                    <input type="date" id="return_date" name="return_date">
+                </div>
+                <div class="form-group">
+                    <label for="return_time">Return Time</label>
+                    <input type="time" id="return_time" name="return_time">
+                </div>
+            </div>
+        </div>
+
+        <!-- Cost & Reference -->
+        <h3 style="margin-top: 1.5rem; margin-bottom: 0.75rem;"><i class="fas fa-dollar-sign"></i> Booking Details</h3>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+                <label for="cost">Cost ($)</label>
+                <input type="number" id="cost" name="cost" step="0.01" min="0" placeholder="0.00">
+            </div>
+            <div class="form-group">
+                <label for="booking_reference">Booking Reference</label>
+                <input type="text" id="booking_reference" name="booking_reference" placeholder="Confirmation #">
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+                <label for="status">Status</label>
+                <select id="status" name="status">
+                    <option value="quoted">Quoted</option>
+                    <option value="booked">Booked</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="no-fly">No Fly</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="seat_assignment">Seat Assignment</label>
+                <input type="text" id="seat_assignment" name="seat_assignment" placeholder="e.g., 12A">
+            </div>
+        </div>
+
+        <!-- Notes -->
+        <div class="form-group">
+            <label for="notes">Notes</label>
+            <textarea id="notes" name="notes" rows="3" placeholder="Optional notes..."></textarea>
+        </div>
+
+        <!-- Submit -->
+        <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Booking</button>
+            <a href="{{ url_for('route_assignments') }}" class="btn btn-ghost">Cancel</a>
+        </div>
+    </form>
+
+    <!-- Quick Reference -->
+    <div class="card" style="margin-top: 1.5rem; border-left: 3px solid var(--accent-blue);">
+        <h4 style="margin-top: 0;"><i class="fas fa-info-circle"></i> Status Guide</h4>
+        <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.9rem;">
+            <li><strong>Quoted:</strong> Price checked, not yet booked</li>
+            <li><strong>Booked:</strong> Confirmed with airline</li>
+            <li><strong>Cancelled:</strong> No longer traveling</li>
+            <li><strong>No Fly:</strong> Not permitted to fly (ground transport only)</li>
+        </ul>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/pages/new-travel-booking.js') }}"></script>
+{% endblock %}

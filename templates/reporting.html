@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Reporting - WMS{% endblock %}
+{% block page_title %}Reporting & Analytics{% endblock %}
+{% block breadcrumb %}Reporting{% endblock %}
+
+{% block content %}
+<!-- Stats Row -->
+<div class="stats-row">
+    <div class="stat-card blue animate-in">
+        <div class="stat-card-top">
+            <div class="stat-icon"><i class="fas fa-boxes-stacked"></i></div>
+        </div>
+        <div class="stat-value">{{ total_skus }}</div>
+        <div class="stat-label">Total SKUs</div>
+    </div>
+    <div class="stat-card green animate-in">
+        <div class="stat-card-top">
+            <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+        </div>
+        <div class="stat-value">{{ in_stock_count }}</div>
+        <div class="stat-label">In Stock</div>
+    </div>
+    <div class="stat-card amber animate-in">
+        <div class="stat-card-top">
+            <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+        </div>
+        <div class="stat-value">{{ low_stock_count }}</div>
+        <div class="stat-label">Low Stock</div>
+    </div>
+    <div class="stat-card purple animate-in">
+        <div class="stat-card-top">
+            <div class="stat-icon"><i class="fas fa-truck-fast"></i></div>
+        </div>
+        <div class="stat-value">{{ total_shipped_out }}</div>
+        <div class="stat-label">Total Shipped</div>
+    </div>
+</div>
+
+<!-- Shipments by Route -->
+<div class="card animate-in" style="animation-delay: 0.1s;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-route" style="color:var(var(--accent-blue));"></i> Shipments per Route</span>
+    </div>
+    <div class="card-body-np">
+        {% if shipments_per_route %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Route Code</th>
+                    <th>Total Shipments</th>
+                    <th>Total Weight (lbs)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in shipments_per_route %}
+                <tr>
+                    <td><strong style="color:var(var(--accent-blue));">{{ r.route_code }}</strong></td>
+                    <td>{{ r.total_shipments }}</td>
+                    <td>{{ "%.0f"|format(r.total_weight) }} lbs</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No shipment data available yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Shipments by Status -->
+<div class="card animate-in" style="animation-delay: 0.2s;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-clipboard-list" style="color:var(var(--accent-blue));"></i> Shipments by Status</span>
+    </div>
+    <div class="card-body-np">
+        {% if shipments_by_status %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Status</th>
+                    <th>Count</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in shipments_by_status %}
+                <tr>
+                    <td><span class="badge badge-{{ {'draft':'amber','picked_up':'blue','in_transit':'purple','received':'green','delivered':'green'}[s.status] or 'blue' }}"><span class="status-dot {{ {'draft':'amber','picked_up':'blue','in_transit':'purple','received':'green','delivered':'green'}[s.status] or 'blue' }}"></span>{{ s.status|replace('_',' ')|title }}</span></td>
+                    <td><strong>{{ s.cnt }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No shipment data available yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Top SKUs by Volume -->
+<div class="card animate-in" style="animation-delay: 0.3s;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-trophy" style="color:var(--accent-amber);"></i> Top SKUs by Shipped Volume</span>
+    </div>
+    <div class="card-body-np">
+        {% if top_skus %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>SKU</th>
+                    <th>Item Name</th>
+                    <th>Total Qty Shipped</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sku in top_skus %}
+                <tr>
+                    <td><strong style="color:var(--accent-amber);">{{ loop.index }}</strong></td>
+                    <td><code>{{ sku.sku or '—' }}</code></td>
+                    <td>{{ sku.name or 'Unknown Item' }}</td>
+                    <td><strong>{{ sku.total_qty }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No shipment data available yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Utilization by Location -->
+<div class="card animate-in" style="animation-delay: 0.4s;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-warehouse" style="color:var(--accent-green);"></i> Inventory at Locations</span>
+    </div>
+    <div class="card-body-np">
+        {% if utilization_data %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Location</th>
+                    <th>Items Count</th>
+                    <th>Total Quantity</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for loc in utilization_data %}
+                <tr>
+                    <td><strong style="color:var(--accent-green);">{{ loc.location }}</strong></td>
+                    <td>{{ loc.items_count }}</td>
+                    <td>{{ loc.total_quantity }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No location data available yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Recent Inventory Activity -->
+<div class="card animate-in" style="animation-delay: 0.5s;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-clock" style="color:var(--accent-blue);"></i> Recent Inventory Activity</span>
+    </div>
+    <div class="card-body-np">
+        {% if recent_txns %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>SKU</th>
+                    <th>Item Name</th>
+                    <th>Qty Change</th>
+                    <th>BOL #</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for txn in recent_txns %}
+                <tr>
+                    <td><span class="badge badge-{{ {'shipment_out':'red','return_in':'green','adjustment':'amber','transfer_out':'blue','transfer_in':'purple'}[txn.transaction_type] or 'blue' }}">{{ txn.transaction_type|replace('_',' ')|title }}</span></td>
+                    <td><code>{{ txn.sku }}</code></td>
+                    <td>{{ txn.item_name or '—' }}</td>
+                    <td style="color: {% if txn.quantity_change > 0 %}var(--accent-green){% else %}var(--accent-red){% endif %};"><strong>{{ "%+d"|format(txn.quantity_change) }}</strong></td>
+                    <td><code>{{ txn.bol_number or '—' }}</code></td>
+                    <td>{{ txn.created_at[:10] if txn.created_at else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No inventory transaction data available yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

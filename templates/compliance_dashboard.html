@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compliance Dashboard | WMS</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f5f7fa; }
+
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px; padding: 20px; max-width: 1600px; margin: 0 auto; }
+
+        .card { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow: hidden; }
+        .card-header { padding: 15px 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; font-weight: bold; font-size: 18px; }
+        .card-body { padding: 20px; }
+
+        .compliance-score { font-size: 32px; font-weight: bold; margin: 10px 0; }
+        .score-compliant { color: #27ae60; }
+        .score-warning { color: #f39c12; }
+        .score-noncompliant { color: #e74c3c; }
+
+        .axle-weights-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .axle-weights-table th, .axle-weights-table td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; }
+        .axle-weights-table th { background: #f8f9fa; font-weight: bold; }
+
+        .recommendation-item { display: flex; align-items: center; gap: 10px; padding: 12px; margin-bottom: 8px; border-radius: 6px; }
+        .rec-compliant { background: #d4edda; color: #155724; }
+        .rec-warning { background: #fff3cd; color: #856404; }
+
+        .btn-simulate { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; padding: 12px 24px; color: white; font-weight: bold; border-radius: 6px; cursor: pointer; }
+        .btn-simulate:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        .sim-results { margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 6px; }
+        .best-simulation { font-size: 14px; color: #6c757d; margin-top: 10px; }
+
+        @media (max-width: 768px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div id="complianceDashboard" class="container"
+         data-csrf-token="{{ csrf_token() }}"
+         data-diagram-id="{{ diagram_id | default('', true) }}"
+         data-vehicle-type="{{ vehicle_type | default('standard', true) }}">
+        <div style="padding: 20px 20px 0; max-width: 1600px; margin: 0 auto;">
+            <a href="{{ url_for('index') }}">&larr; Back to dashboard</a>
+            <form method="get" action="{{ url_for('compliance_dashboard') }}" style="margin-top: 15px; display: flex; gap: 10px; align-items: center;">
+                <label for="diagram_select"><strong>Load diagram</strong></label>
+                <select id="diagram_select" name="diagram_id" style="min-width: 280px; padding: 8px;">
+                    {% for diagram in diagrams %}
+                    <option value="{{ diagram.id }}" {% if diagram.id == diagram_id %}selected{% endif %}>{{ diagram.bol_number }} — {{ diagram.name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn-simulate">Load</button>
+            </form>
+        </div>
+        <!-- Compliance Score Card -->
+        {% if current_compliance_score is not none %}
+        <div class="card" style="margin-bottom: 20px;">
+            <div class="card-header">Overall DOT Compliance Status</div>
+            <div class="card-body text-center">
+                <span class="compliance-score score-{{ 'compliant' if current_compliance_score else 'noncompliant' }}">
+                    {% if current_compliance_score %}COMPLIANT{% else %}NON-COMPLIANT{% endif %}
+                </span>
+                <p>Based on Federal Bridge Formula calculations</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Load Simulation Results -->
+        {% if simulation_results or simulate_button_shown %}
+        <div class="card">
+            <div class="card-header">Load Distribution Analysis</div>
+            <div class="card-body">
+                <p><strong>Total Payload:</strong> {{ total_payload_lbs }} lbs |
+                   <strong>Kingpin Group:</strong> {{ kingpin_weight_lbs }} lbs |
+                   <strong>Tandem Axles:</strong> {{ tandem_weight_lbs }} lbs</p>
+
+                <div class="sim-results" id="simulation_results" {% if not simulation_results %}hidden{% endif %}>
+                    <h4>Monte Carlo Simulation Results (100 runs)</h4>
+                    <table class="axle-weights-table">
+                        <tr><th>Metric</th><th>Value</th></tr>
+                        <tr><td>Total Payload Variance</td><td id="variance">{{ best_variance }}</td></tr>
+                        <tr><td>Average Kingpin Load</td><td id="avg_kingpin">{{ avg_kingpin_weight }}</td></tr>
+                        <tr><td>Average Tandem Load</td><td id="avg_tandems">{{ avg_tandem_weight }}</td></tr>
+                    </table>
+
+                    <div class="best-simulation">Recommended Scenario (Lowest Variance):</div>
+                    <pre id="recommended_json" style="background: #e9ecef; padding: 10px; border-radius: 4px; white-space: pre-wrap;"></pre>
+                    <div id="simulation_recommendations" style="margin-top: 10px;"></div>
+                </div>
+
+                <button type="button" class="btn-simulate" id="simulate_button">Simulate Load Distribution</button>
+            </div>
+        </div>
+        {% else %}
+        <div class="card">
+            <div class="card-header">Load Distribution Analysis</div>
+            <div class="card-body text-center py-5">
+                <p>Select a shipment and diagram to run Monte Carlo simulations.</p>
+                <button type="button" id="view_shipments_button" class="btn-simulate">View Shipments & Diagrams</button>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Compliance Documents -->
+        <div class="card">
+            <div class="card-header">Compliance Documents</div>
+            <div class="card-body">
+                <input type="text" id="bol_search" placeholder="Enter BOL number (e.g., BOL-123)" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+
+                <div id="compliance_docs_list">
+                    {% if compliance_documents %}
+                    {% for doc in compliance_documents[:20] %}
+                    <div class="recommendation-item rec-compliant" style="background: white; padding: 15px; margin-bottom: 8px;">
+                        <strong>{{ doc.bol_number }}</strong> |
+                        <span class="{{ 'text-success' if doc.compliance_status == 'PENDING_REVIEW' else 'text-warning' if doc.expired_at and doc.expires_at and doc.generated_date >= doc.expires_at else '' }}">
+                            {{ doc.doc_type }} ({{ doc.compliance_status }}) - Expires: {{ doc.expires_at or 'N/A' }}
+                        </span> |
+                        <code style="font-size: 12px;">Hash: {{ doc.certificate_hash[:16] }}</code>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <p>No compliance documents found. Generate certificates for existing shipments.</p>
+                    {% endif %}
+                </div>
+
+                <button type="button" id="generate_certificates_button" class="btn-simulate" style="margin-top: 15px; width: 100%;">Generate DOT Certificates for All Shipments</button>
+            </div>
+        </div>
+
+        <!-- Regulatory Updates -->
+        <div class="card">
+            <div class="card-header">Regulatory Updates</div>
+            <div class="card-body">
+                {% if regulatory_updates %}
+                {% for update in regulatory_updates %}
+                <div class="recommendation-item rec-compliant" style="background: white; padding: 15px; margin-bottom: 8px;">
+                    <strong>{{ update.regulation_type }} | {{ update.effective_date or 'Pending' }}</strong>
+                    {% if update.new_rule_description %}
+                    <p style="margin-top: 8px; color: #6c757d; font-size: 14px;">{{ update.new_rule_description[:200] }}{% if update.new_rule_description|length > 200 %}...{% endif %}</p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+                {% else %}
+                <p>No recent regulatory updates.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Compliance History -->
+        <div class="card">
+            <div class="card-header">Compliance Score History</div>
+            <div class="card-body">
+                <input type="text" id="history_search" placeholder="Enter BOL number (e.g., BOL-123)" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+
+                <div id="compliance_history_list">
+                    {% if compliance_history %}
+                    {% for history in compliance_history[:20] %}
+                    <div class="recommendation-item rec-compliant" style="background: white; padding: 15px; margin-bottom: 8px;">
+                        <strong>{{ history.bol_number }}</strong> |
+                        Score: {{ 'N/A' if not history.previous_compliance_score else (history.previous_compliance_score, history.new_compliance_score) }} |
+                        Reason: {{ history.adjustment_reason or 'System update' }}
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <p>No compliance score changes recorded.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/pages/compliance-dashboard.js"></script>
+</body>
+</html>

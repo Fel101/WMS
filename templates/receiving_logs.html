@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Receiving Logs - WMS{% endblock %}
+{% block page_title %}Receiving Logs{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Home</a><span class="breadcrumb-sep">/</span>Receiving Logs{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <h2 style="font-size:1.25rem; font-weight:700; margin-bottom:0.25rem;">Equipment Condition Tracking</h2>
+        <p style="color:var(--text-muted); font-size:0.85rem;">All receiving entries with damage, wear, and missing parts data</p>
+    </div>
+</div>
+
+<!-- Status Filters -->
+<div class="filter-bar">
+    <a href="{{ url_for('receiving_logs', status='') }}" class="filter-btn {% if not current_status %}active{% endif %}">
+        <i class="fas fa-layer-group"></i> All ({{ logs|length }})
+    </a>
+    {% for level in ['new','good','fair','poor'] %}
+        {% set count = logs | selectattr('wear_level','equalto',level) | list | length %}
+        {% if count > 0 %}
+        <a href="{{ url_for('receiving_logs', status=level) }}" class="filter-btn {% if current_status == level %}active{% endif %}">
+            <span class="status-dot {{ {'new':'green','good':'blue','fair':'amber','poor':'red'}[level] }}"></span>
+            {{ level|capitalize }} ({{ count }})
+        </a>
+        {% endif %}
+    {% endfor %}
+</div>
+
+<div class="card">
+    <div class="card-body-np">
+        <div class="table-wrapper">
+            <table class="mobile-cards">
+                <thead>
+                    <tr>
+                        <th>Date Received</th>
+                        <th>BOL #</th>
+                        <th>Route Code</th>
+                        <th>Shipper</th>
+                        <th>Consignee</th>
+                        <th>Received By</th>
+                        <th>Wear Level</th>
+                        <th>Damage</th>
+                        <th>Missing Parts</th>
+                        <th>Photos</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td style="white-space:nowrap;">
+                            <span style="color:var(--accent-green);">{{ log.received_date[:10] if log.received_date else '—' }}</span><br>
+                            <span style="color:var(--text-muted); font-size:0.75rem;">{{ log.received_date[11:16] if log.received_date and log.received_date|length > 11 else '' }}</span>
+                        </td>
+                        <td><code>{{ log.bol_number or '—' }}</code></td>
+                        <td><strong style="color:var(--accent-blue);">{{ log.route_code }}</strong></td>
+                        <td title="{{ log.shipper_name }}">{{ (log.shipper_name or '—')[:25] }}{% if log.shipper_name and log.shipper_name|length > 25 %}...{% endif %}</td>
+                        <td title="{{ log.consignee_name }}">{{ (log.consignee_name or '—')[:20] }}</td>
+                        <td>{{ log.received_by or '—' }}</td>
+                        <td>
+                            {% if log.wear_level %}
+                            <span class="badge" style="{% if log.wear_level == 'new' %}background:#e8f5e9;color:#2e7d32;{% elif log.wear_level == 'good' %}background:#e3f2fd;color:#1565c0;{% elif log.wear_level == 'fair' %}background:#fff3e0;color:#e65100;{% else %}background:#ffebee;color:#c62828;{% endif %}; font-size:0.7rem;">
+                                <i class="fas fa-thermometer-half" style="margin-right:0.2rem;"></i>{{ log.wear_level | capitalize }}
+                            </span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if log.damage_report %}
+                            <span class="badge badge-amber" style="font-size:0.7rem;">
+                                <i class="fas fa-exclamation-triangle" style="margin-right:0.2rem;"></i>{{ log.damage_report[:30] }}{% if log.damage_report|length > 30 %}...{% endif %}
+                            </span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if log.missing_parts %}
+                            <span class="badge badge-orange" style="font-size:0.7rem;">
+                                <i class="fas fa-puzzle-piece" style="margin-right:0.2rem;"></i>{{ log.missing_parts[:30] }}{% if log.missing_parts|length > 30 %}...{% endif %}
+                            </span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if log.photo_evidence %}
+                            <a href="{{ url_for('shipment_detail', shipment_id=log.shipment_id) }}#photos-{{ log.id }}" style="color:var(--accent-blue); font-size:0.85rem;">
+                                <i class="fas fa-images"></i> {{ log.photo_evidence.split('|') | length }}
+                            </a>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            <div style="display:flex; gap:0.3rem;">
+                                <a href="{{ url_for('shipment_detail', shipment_id=log.shipment_id) }}#photos-{{ log.id }}" class="btn btn-ghost btn-sm" title="View Details"><i class="fas fa-eye"></i></a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if not logs %}
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="fas fa-clipboard-list"></i></div>
+            <h3>No Receiving Logs Yet</h3>
+            <p>Receiving entries will appear here when shipments are received.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Legend -->
+<div class="card" style="margin-top:1.25rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-info-circle"></i> Wear Level Legend</span>
+    </div>
+    <div class="card-body">
+        <div style="display:flex; flex-wrap:wrap; gap:1rem;">
+            <div style="display:flex; align-items:center; gap:0.5rem;">
+                <span class="badge" style="background:#e8f5e9;color:#2e7d32;font-size:0.75rem;"><i class="fas fa-thermometer-half"></i> New / Like New</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.5rem;">
+                <span class="badge" style="background:#e3f2fd;color:#1565c0;font-size:0.75rem;"><i class="fas fa-thermometer-half"></i> Good</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.5rem;">
+                <span class="badge" style="background:#fff3e0;color:#e65100;font-size:0.75rem;"><i class="fas fa-thermometer-half"></i> Fair</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.5rem;">
+                <span class="badge" style="background:#ffebee;color:#c62828;font-size:0.75rem;"><i class="fas fa-thermometer-half"></i> Poor</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

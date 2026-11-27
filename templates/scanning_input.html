@@ -1,0 +1,148 @@
+<!-- templates/scanning_input.html -->
+{% extends "base.html" %}
+{% block title %}Scan Shipment - WMS{% endblock %}
+{% block page_title %}Shipment Scan{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Home</a><span class="breadcrumb-sep">/</span>Scan{% endblock %}
+
+{% block content %}
+<div class="section-header" style="padding:1rem; background:var(var(--bg-elevated)); border-radius:8px; margin-bottom:16px;">
+    <div>
+        <h2 style="font-size:1.25rem; font-weight:700; margin-bottom:0.4rem;">QR/Barcode Scanning</h2>
+        <p style="color:var(--text-muted); font-size:0.9rem;">Scan shipment barcodes or look up items without typing</p>
+    </div>
+    <div style="display:flex; gap:0.6rem;">
+        {% if current_user.username %}
+        <span style="align-self:center; color:var(--text-muted); font-size:0.85rem;">Logged in as {{ current_user.username }}</span>
+        {% endif %}
+    </div>
+</div>
+
+<div class="scan-layout" style="display:grid; grid-template-columns: 400px auto; gap:16px; align-items:start;">
+    <!-- Scanner Panel -->
+    <div class="card" style="width:100%; max-width:440px;">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-camera" style="color:var(--accent-blue);"></i> Camera Scanner</span>
+        </div>
+        <div class="card-body" style="padding-top:8px;">
+
+            <!-- Scanner Instruction Overlay -->
+            <div id="scanner-overlay" style="text-align:center; padding:3rem 1rem; background:var(var(--bg-raised)); border-radius:8px; margin-bottom:12px; position:relative;">
+                <i class="fas fa-camera-retro" style="font-size:4rem; color:var(--accent-blue); opacity:0.6; margin-bottom:0.75rem;"></i>
+                <p style="color:var(--text-primary); font-weight:600; margin-bottom:0.5rem;">Point camera at barcode</p>
+                <div id="scanner-status" style="font-size:0.8rem; color:var(--text-muted);"></div>
+            </div>
+
+            <form method="GET" action="{{ url_for('scan_page') }}">
+                <div class="form-group">
+                    <label for="scan-input"><i class="fas fa-qrcode"></i> Enter Scanned Value</label>
+                    <input type="text" id="scan-input" name="search_term"
+                           placeholder="e.g., '123456', 'BOL-xxx', or a SKU/phone/email'"
+                           value="{{ scan_value or '' }}"
+                           required class="form-control" inputmode="search" autocomplete="off"
+                           style="font-family:monospace; text-align:center;">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%; min-height:44px;"><i class="fas fa-magnifying-glass"></i> Look Up Scan</button>
+            </form>
+
+            <!-- Scan Result Display -->
+            <div id="scan-result" class="card" style="margin-top:12px; display:none;">
+                <div class="card-header">
+                    <span class="card-title"><i class="fas fa-info-circle"></i> Scanned Value</span>
+                </div>
+                <div class="card-body" style="padding-top:4px;">
+                    <p id="result-message" style="margin-bottom:8px; font-weight:600;"></p>
+                    {% if result %}
+                    <div style="background:var(--bg-raised); padding:12px; border-radius:6px; margin-top:8px;">
+                        <strong style="display:block; margin-bottom:4px;"><i class="fas fa-circle-info"></i> {{ result.message }}</strong>
+                        {% if result.data is defined and result.data %}
+                        <pre style="white-space:pre-wrap; word-break:break-word; color:var(--text-secondary); font-size:0.8rem;">{{ result.data }}</pre>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    {# Kept for compatibility with older result shapes. #}
+                    {% if result and result.data is defined and result.data %}
+                    <div style="background:var(--success-bg); color:var(--success-text); padding:12px; border-radius:6px; margin-top:8px;">
+                        <strong style="display:block; margin-bottom:4px;"><i class="fas fa-check-circle"></i> {{ result.message }}</strong>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <div style="margin-top:12px; text-align:center;">
+                <a href="{{ url_for('shipments_list') }}" class="btn btn-primary" style="width:100%;">Back to Shipments</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Guide -->
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-lightbulb" style="color:var(--accent-gold);"></i> How to Use</span>
+            </div>
+            <div class="card-body" style="font-size:0.9rem;">
+                <p><strong>Supported formats:</strong></p>
+                <ul style="padding-left:16px; margin-bottom:12px;">
+                    <li>QR codes from shipment manifests</li>
+                    <li>Barcode labels on crates/skids</li>
+                    <li>BOL numbers (e.g., "BOL-987", "123456")</li>
+                    <li>SKU codes from inventory list</li>
+                </ul>
+
+                <div style="background:var(var(--bg-raised)); padding:12px; border-radius:6px; font-size:0.85rem;">
+                    <strong><i class="fas fa-lightbulb"></i> Pro Tip:</strong> Point camera at printed codes instead of typing - faster mobile workflow!
+                </div>
+            </div>
+        </div>
+
+        <!-- System Info -->
+        <div class="card" style="margin-top:12px;">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-database" style="color:var(var(--accent-blue));"></i> System Status</span>
+            </div>
+            <div class="card-body" style="padding-top:4px;">
+                <p style="margin-bottom:4px;"><strong>Scanner:</strong> Ready</p>
+                <p style="margin-bottom:4px;"><strong>Supported:</strong> QR, EAN-13, CODE 128, CODE 39</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if result %}<div id="scanResultPresent" hidden></div>{% endif %}
+<script src="{{ url_for('static', filename='js/pages/scanning-input.js') }}"></script>
+
+</div>
+
+<style>
+    /* Scanner overlay animation */
+    #scanner-overlay {
+        transition: opacity 0.3s ease;
+    }
+
+    #scan-result {
+        display:block !important;
+        animation: fadeIn 0.4s ease-out;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 860px) {
+        .scan-layout {
+            grid-template-columns: 1fr !important;
+        }
+
+        .scan-layout .card {
+            max-width: none !important;
+        }
+
+        #scanner-overlay {
+            padding: 2rem 1rem !important;
+        }
+    }
+</style>
+
+{% endblock %}

@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}Route Assignments — WMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1><i class="fas fa-route"></i> Route Code Assignments</h1>
+        <p class="text-muted">Assign crew members to events and destinations.</p>
+    </div>
+</div>
+
+{% for code, data in routes.items() %}
+<div class="card" style="margin-bottom: 1.25rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-color);">
+        <div>
+            <h3 style="margin: 0; font-size: 1.15rem;">{{ code }}</h3>
+            <span class="text-muted" style="font-size: 0.85rem;">{{ data['assigned_count'] }} crew assigned</span>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+            <!-- Assign Crew Button -->
+            <button type="button" class="btn btn-primary" data-open-assign-modal data-route-code="{{ code }}">
+                <i class="fas fa-user-plus"></i> Assign Crew
+            </button>
+            {% if data['assigned_count'] > 0 %}
+            <form method="POST" action="{{ url_for('unassign_from_route', code=code) }}" style="display: inline;" data-confirm="Remove ALL assignments from {{ code }}?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-ghost" style="color: var(--accent-red);">
+                    <i class="fas fa-trash-alt"></i> Clear All
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Assigned Crew Table -->
+    {% if data['assignments'] %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Role on Route</th>
+                <th>Assigned Date</th>
+                <th>End Date</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for a in data['assignments'] %}
+            <tr>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div class="avatar" style="background: var(var(--accent-blue));">
+                            {{ a.first_name[0] }}{{ a.last_name[0] }}
+                        </div>
+                        <span class="fw-semibold">{{ a.first_name }} {{ a.last_name }}</span>
+                    </div>
+                </td>
+                <td><span class="badge badge-cyan">{{ (a.role_on_route or 'crew')|replace('_', ' ')|title }}</span></td>
+                <td>{{ a.assigned_date or '—' }}</td>
+                <td>{{ a.end_date or '<span class="text-muted">Ongoing</span>' | safe }}</td>
+                <td><span class="badge badge-success">Assigned</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div style="padding: 2rem; text-align: center; color: var(--text-muted); font-size: 0.9rem;">
+        No crew assigned yet. Click "Assign Crew" to add team members.
+    </div>
+    {% endif %}
+</div>
+{% endfor %}
+
+<!-- Assign Crew Modal -->
+<div id="assignModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 600px; max-height: 85vh; overflow-y: auto;">
+        <div class="modal-header">
+            <h3><i class="fas fa-user-plus"></i> Assign Crew to Route</h3>
+            <button type="button" class="btn btn-ghost modal-close" data-close-assign-modal>
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <form method="POST" id="assignForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="route_code" id="modalRouteCode">
+
+            <div style="padding: 1.5rem;">
+                <!-- Employee Selection -->
+                <div class="form-group">
+                    <label>Select Crew Members *</label>
+                    <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 0.75rem;">Hold Ctrl/Cmd to select multiple</p>
+                    <select name="employee_ids" id="modalEmployeeSelect" multiple size="12" style="width: 100%; min-height: 240px;">
+                        {% for emp in employees %}
+                        <option value="{{ emp.id }}">{{ emp.first_name }} {{ emp.last_name }} ({{ emp.role|replace('_', ' ')|title }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Role on Route -->
+                <div class="form-group">
+                    <label for="modalRole">Role on This Route</label>
+                    <select id="modalRole" name="role_on_route">
+                        <option value="crew_lead">Crew Lead</option>
+                        <option value="driver">Driver</option>
+                        <option value="crew" selected>Crew</option>
+                        <option value="general">General</option>
+                    </select>
+                </div>
+
+                <!-- Dates -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label for="modalStartDate">Start Date</label>
+                        <input type="date" id="modalStartDate" name="assigned_date" value="{{ today }}">
+                    </div>
+                    <div class="form-group">
+                        <label for="modalEndDate">End Date (optional)</label>
+                        <input type="date" id="modalEndDate" name="end_date">
+                    </div>
+                </div>
+
+                <!-- Notes -->
+                <div class="form-group">
+                    <label for="modalNotes">Notes</label>
+                    <textarea id="modalNotes" name="notes" rows="2" placeholder="Optional notes..."></textarea>
+                </div>
+            </div>
+
+            <div style="padding: 1rem 1.5rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-ghost" data-close-assign-modal>Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> Assign</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+#assignModal.modal-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5); z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+}
+#assignModal .modal-content {
+    background: var(--bg-primary); border-radius: var(--radius-lg);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3); width: 90%; max-width: 600px;
+}
+#assignModal .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color);
+}
+#assignModal .modal-header h3 { margin: 0; }
+</style>
+
+<script src="{{ url_for('static', filename='js/pages/route-assignments.js') }}"></script>
+{% endblock %}

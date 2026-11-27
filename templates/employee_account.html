@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Account — {{ emp.first_name }} {{ emp.last_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('employees_list') }}" style="color: var(var(--accent-blue)); text-decoration: none; font-size: 0.9rem;">
+            <i class="fas fa-arrow-left"></i> Back to Employees
+        </a>
+        <h1><i class="fas fa-key"></i> Worker Account</h1>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+    <!-- Employee Info Card -->
+    <div class="card">
+        <h3 style="margin-top: 0;"><i class="fas fa-id-card"></i> Employee Details</h3>
+        <table style="width: 100%; font-size: 0.9rem;">
+            <tr><td style="padding: 0.5rem 0; color: var(--text-muted); width: 120px;">Name</td><td>{{ emp.first_name }} {{ emp.last_name }}</td></tr>
+            <tr><td style="padding: 0.5rem 0; color: var(--text-muted);">Role</td><td><span class="badge badge-cyan">{{ (emp.role or 'crew')|replace('_', ' ')|title }}</span></td></tr>
+            <tr><td style="padding: 0.5rem 0; color: var(--text-muted);">Phone</td><td>{{ emp.phone or '<span class="text-muted">—</span>' | safe }}</td></tr>
+            <tr><td style="padding: 0.5rem 0; color: var(--text-muted);">Email</td><td>{{ emp.email or '<span class="text-muted">—</span>' | safe }}</td></tr>
+            <tr><td style="padding: 0.5rem 0; color: var(--text-muted);">Status</td><td>{% if emp.status == 'active' %}<span class="badge badge-success">Active</span>{% else %}<span class="badge badge-danger">Inactive</span>{% endif %}</td></tr>
+            <tr><td style="padding: 0.5rem 0; color: var(--text-muted);">Created</td><td>{{ emp.created_at or 'Unknown' }}</td></tr>
+        </table>
+    </div>
+
+    <!-- Account Settings Card -->
+    <div class="card">
+        <h3 style="margin-top: 0;"><i class="fas fa-user-shield"></i> Login Credentials</h3>
+        {% if account %}
+        <form method="POST" action="{{ url_for('update_employee_account', emp_id=emp.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" value="{{ account.username }}" readonly style="background: var(var(--bg-raised)); color: var(--text-muted); cursor: not-allowed;">
+                <small class="text-muted">Auto-generated from employee name. Contact admin to change.</small>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Reset Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter new password (leave blank to keep current)">
+                <button type="button" id="generatePasswordButton" style="margin-top:0.4rem; font-size:0.82rem;" class="btn btn-ghost"><i class="fas fa-random"></i> Generate Random Password</button>
+            </div>
+
+            <button type="submit" class="btn btn-primary"><i class="fas fa-key"></i> Reset Password</button>
+        </form>
+        {% else %}
+        <div style="padding: 1rem; background: rgba(245, 158, 11, 0.1); border-radius: var(--radius-md); color: var(--accent-amber);">
+            <i class="fas fa-exclamation-triangle"></i> No worker account exists for this employee yet.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/pages/employee-account.js') }}"></script>
+
+<!-- Route Assignments -->
+<div class="card" style="margin-top: 1.5rem;">
+    <h3 style="margin-top: 0;"><i class="fas fa-route"></i> Route Assignments</h3>
+    {% if account %}
+    {% set emp_routes = [] %}
+    {% for r in routes %}
+        {% if loop.first or emp_routes[-1].route_code != r.route_code %}
+            {% set _ = emp_routes.append(r) %}
+        {% endif %}
+    {% endfor %}
+
+    {% if emp_routes %}
+    <table class="data-table">
+        <thead>
+            <tr><th>Route Code</th><th>Assigned Date</th><th>End Date</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+            {% for r in emp_routes %}
+            <tr>
+                <td class="fw-semibold">{{ r.route_code }}</td>
+                <td>{{ r.assigned_date or '—' }}</td>
+                <td>{{ r.end_date or '<span class="text-muted">Ongoing</span>' | safe }}</td>
+                <td><span class="badge badge-success">Active</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div style="padding: 2rem; text-align: center; color: var(--text-muted); font-size: 0.9rem;">
+        No route assignments yet. Assign this employee from the Route Assignments page.
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="text-muted">No account — no routes assigned.</p>
+    {% endif %}
+</div>
+
+<!-- Quick Actions -->
+<div style="margin-top: 1.5rem; display: flex; gap: 0.75rem;">
+    <a href="{{ url_for('edit_employee', emp_id=emp.id) }}" class="btn btn-secondary">
+        <i class="fas fa-edit"></i> Edit Employee Info
+    </a>
+</div>
+{% endblock %}

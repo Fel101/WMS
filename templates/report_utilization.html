@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Utilization Report - WMS{% endblock %}
+{% block page_title %}<i class="fas fa-chart-bar"></i> Employee Utilization Report{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Dashboard</a> / <span>Utilization</span>{% endblock %}
+
+{% block content %}
+<!-- Date Filter -->
+<div class="card animate-in" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-filter" style="color:var(--accent-blue);"></i> Filter by Date Range</span>
+    </div>
+    <div class="card-body-np" style="padding: 1rem;">
+        <form method="GET" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+            <label style="font-size: 0.85rem; color: var(--text-muted);">From:</label>
+            <input type="date" name="start_date" value="{{ start_date }}" class="form-input" style="padding: 0.4rem 0.75rem;">
+            <label style="font-size: 0.85rem; color: var(--text-muted);">To:</label>
+            <input type="date" name="end_date" value="{{ end_date }}" class="form-input" style="padding: 0.4rem 0.75rem;">
+            <button type="submit" class="btn btn-primary" style="padding: 0.4rem 1rem; font-size: 0.85rem;">Apply Filter</button>
+            {% if start_date or end_date %}
+            <a href="{{ url_for('report_utilization') }}" class="btn btn-outline" style="padding: 0.4rem 1rem; font-size: 0.85rem;">Clear</a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Action Bar -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem;">
+    <h2 style="margin: 0; font-size: 1.1rem; color: var(--text-muted);">All Reports</h2>
+    <div style="display: flex; gap: 0.5rem;">
+        <a href="{{ url_for('report_travel') }}" class="btn btn-outline" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+            <i class="fas fa-plane-departure"></i> Travel Cost Report
+        </a>
+        <a href="{{ url_for('alert_settings') }}" class="btn btn-outline" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+            <i class="fas fa-bell"></i> Budget Alerts
+        </a>
+    </div>
+</div>
+
+<!-- Events per Employee -->
+<div class="card animate-in" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-users-gear" style="color:var(var(--accent-blue));"></i> Events per Employee</span>
+    </div>
+    <div class="card-body-np">
+        {% if utilization %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Employee</th>
+                    <th>Role</th>
+                    <th>Events</th>
+                    <th>Avg Cost/Event</th>
+                    <th>Total Travel Cost</th>
+                    <th>Assigned Routes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in utilization %}
+                <tr>
+                    <td><a href="{{ url_for('employee_account', emp_id=u.id) }}" style="color:var(var(--accent-blue));">{{ u.first_name }} {{ u.last_name }}</a></td>
+                    <td>{{ u.role|title }}</td>
+                    <td><strong>{{ u.event_count or 0 }}</strong></td>
+                    {% if u.avg_cost_per_event %}
+                    <td>${"{:,.2f}"|format(u.avg_cost_per_event)}</td>
+                    {% else %}
+                    <td>&mdash;</td>
+                    {% endif %}
+                    {% if u.total_travel_cost %}
+                    <td>${"{:,.2f}"|format(u.total_travel_cost)}</td>
+                    {% else %}
+                    <td>&mdash;</td>
+                    {% endif %}
+                    <td>{{ u.assigned_routes or 'None' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No utilization data available for the selected date range.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Assignment Gaps -->
+{% if gaps %}
+<div class="card animate-in" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-person-running" style="color:var(--accent-amber);"></i> Assignment Gaps — Employees Not Assigned to Each Route</span>
+    </div>
+    <div class="card-body-np">
+        {% for gap in gaps %}
+        <div style="margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-color);">
+            <h4 style="margin: 0 0 0.5rem; font-size: 0.95rem;">
+                <span style="color:var(var(--accent-blue));">{{ gap.route_code }}</span>
+                <small style="color:var(--text-muted); font-weight: normal;">({{ gap.unassigned|length }} unassigned)</small>
+            </h4>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                {% for u in gap.unassigned %}
+                <span class="badge badge-amber" title="{% if not u.has_any_assignment %}No route assignments at all{% else %}Has other assignments but not this route{% endif %}">
+                    {{ u.name }} ({{ u.role|title }})
+                </span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- All Routes Overview -->
+<div class="card animate-in">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-route" style="color:var(--accent-green);"></i> All Routes</span>
+    </div>
+    <div class="card-body-np">
+        {% if all_route_codes %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Route Code</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rc in all_route_codes %}
+                <tr>
+                    <td><strong style="color:var(var(--accent-blue));">{{ rc }}</strong></td>
+                    <td><a href="{{ url_for('report_route_summary', code=rc) }}" class="btn btn-sm" style="padding: 0.25rem 0.75rem; font-size: 0.8rem;">View Summary</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No routes found.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

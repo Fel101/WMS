@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>BOL - {{ shipment.bol_number or shipment.route_code }}</title>
+<style>
+    @page { margin: 0.4in; }
+    body {
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 11px;
+        color: #000;
+        margin: 0 auto;
+        max-width: 800px;
+        position: relative;
+    }
+    .header-table {
+        width: 100%;
+        margin-bottom: 5px;
+    }
+    .header-table td { vertical-align: bottom; }
+    .title-left { font-size: 22px; font-weight: bold; }
+    .title-right { font-size: 20px; font-weight: bold; text-align: right; }
+
+    .top-boxes {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 5px;
+    }
+    .top-box {
+        border: 2px solid #000;
+        border-radius: 6px;
+        padding: 5px 10px;
+        width: 49%;
+        min-height: 60px;
+    }
+    .box-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 3px;
+    }
+    .box-label { font-size: 11px; }
+    .box-value { font-weight: bold; font-size: 12px; }
+
+    .mid-boxes {
+        display: flex;
+        width: 100%;
+        border: 2px solid #000;
+        margin-bottom: 10px;
+    }
+    .mid-box {
+        width: 50%;
+        padding: 5px 10px;
+        position: relative;
+        min-height: 100px;
+    }
+    .mid-box.left { border-right: 2px solid #000; }
+    .mid-label { font-size: 10px; color: #666; margin-bottom: 2px; }
+    .mid-content { font-size: 11px; font-weight: bold; line-height: 1.3; white-space: pre-line; }
+    .mid-contact {
+        position: absolute;
+        bottom: 5px;
+        left: 10px;
+        font-size: 11px;
+        font-weight: bold;
+    }
+    .mid-contact span { color: #666; font-weight: normal; margin-right: 5px; }
+
+    table.main-table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 2px solid #000;
+        margin-bottom: 10px;
+        position: relative;
+        z-index: 2;
+        background-color: transparent;
+    }
+    table.main-table th {
+        background-color: #d35400; /* Deep Orange */
+        color: #fff;
+        border: 1px solid #000;
+        padding: 5px;
+        font-size: 10px;
+        text-align: center;
+        text-transform: uppercase;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    table.main-table td {
+        border: 1px solid #000;
+        padding: 4px 5px;
+        font-size: 11px;
+        text-align: center;
+        background-color: transparent;
+    }
+    table.main-table td.item-name {
+        text-align: left;
+    }
+
+    .notes-cell {
+        font-size: 18px;
+        font-weight: bold;
+        text-align: center;
+        vertical-align: top;
+        padding: 10px !important;
+        white-space: pre-line;
+    }
+
+    .totals-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 45px; /* Increased from 20px to prevent overlap with bottom boxes */
+        padding: 0 100px 0 250px;
+        align-items: flex-end;
+    }
+    .totals-row .total-label {
+        font-size: 16px;
+        font-weight: bold;
+        margin-right: 15px;
+    }
+    .totals-row .total-val {
+        font-size: 16px;
+        font-weight: bold;
+    }
+    .driver-sig {
+        font-size: 12px;
+        font-weight: bold;
+    }
+    .sig-line {
+        display: inline-block;
+        border-bottom: 2px solid #000;
+        width: 250px;
+        margin-left: 10px;
+        position: relative;
+    }
+    .sig-line::after {
+        content: "Signature / Date";
+        position: absolute;
+        bottom: -15px;
+        right: 0;
+        font-size: 9px;
+        font-weight: normal;
+    }
+
+    .bottom-boxes {
+        display: flex;
+        border: 2px solid #000;
+        width: 100%;
+        min-height: 150px; /* Increased from 120px to prevent the orange weight box from covering signatures */
+    }
+    .bottom-box {
+        width: 50%;
+        position: relative;
+    }
+    .bottom-box.left { border-right: 2px solid #000; }
+    .bb-title {
+        font-weight: bold;
+        font-size: 11px;
+        padding: 5px;
+    }
+    .bb-lines {
+        margin-top: 15px;
+        padding: 0 10px;
+    }
+    .bb-line-group {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 20px;
+    }
+    .line-field {
+        border-bottom: 1px solid #000;
+        width: 200px;
+        text-align: center;
+        font-size: 10px;
+        line-height: 10px;
+        position: relative;
+    }
+    .line-field::after {
+        content: attr(data-label);
+        position: absolute;
+        bottom: -12px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 9px;
+    }
+    .bb-right-col {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        height: 50px;
+        font-size: 10px;
+    }
+
+    .total-weight-box {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background-color: #d35400;
+        border-top: 2px solid #000;
+        display: flex;
+        justify-content: space-between;
+        padding: 5px 20px;
+        font-weight: bold;
+        font-size: 16px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+</style>
+</head>
+<body>
+
+<table class="header-table">
+    <tr>
+        <td class="title-left">{{ shipment.shipper_name or 'Warehouse' }}</td>
+        <td class="title-right">BILL OF LADING</td>
+    </tr>
+</table>
+
+<div class="top-boxes">
+    <div class="top-box">
+        <div class="box-row">
+            <div style="width: 40%;"><span class="box-label">Truck #</span> <span style="margin-left:5px;" class="box-value">{{ shipment.ss_truck_number or '' }}</span></div>
+            <div style="width: 60%; text-align: left;"><span class="box-value">{{ shipment.route_code or '' }}</span></div>
+        </div>
+        <div class="box-row">
+            <div><span class="box-label">Pick Up Date</span> <span style="margin-left:20px;" class="box-value">{{ shipment.pickup_date or '' }}</span></div>
+        </div>
+        <div class="box-row">
+            <div><span class="box-label">Delivery Date</span> <span style="margin-left:17px;" class="box-value">{{ shipment.delivery_date or '' }}</span></div>
+        </div>
+    </div>
+    <div class="top-box">
+        <div class="box-row">
+            <div style="width: 30%;"><span class="box-label">Carrier</span></div>
+            <div style="width: 70%;"><span class="box-value">{{ shipment.carrier or '' }}</span></div>
+        </div>
+        <div class="box-row">
+            <div style="width: 30%;"><span class="box-label">Seal #</span></div>
+            <div style="width: 70%;"><span class="box-value">{{ shipment.seal_number or '' }}</span></div>
+        </div>
+        <div class="box-row">
+            <div style="width: 30%;"><span class="box-label">Trailer #</span></div>
+            <div style="width: 70%;"><span class="box-value" style="font-size:14px;">{{ shipment.trailer_number or '' }}</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="mid-boxes">
+    <div class="mid-box left">
+        <div class="mid-label">Shipping From:</div>
+        <div class="mid-content">
+{{ shipment.shipper_name or '' }}
+{{ shipment.shipper_address or '' }}
+        </div>
+        <div class="mid-contact"><span>Contact</span> {{ shipment.shipper_contact or '' }}</div>
+    </div>
+    <div class="mid-box">
+        <div class="mid-label">Consignee</div>
+        <div class="mid-content">
+{{ shipment.consignee_name or '' }}
+{{ shipment.consignee_address or '' }}
+        </div>
+        <div class="mid-contact"><span>Contact</span> {{ shipment.consignee_contact or '' }}</div>
+    </div>
+</div>
+
+{% set row_count = items|length if items|length > 20 else 20 %}
+<table class="main-table">
+    <thead>
+        <tr>
+            <th style="width:5%;">#</th>
+            <th style="width:35%;">ITEM</th>
+            <th style="width:15%;">WEIGHT (lbs)</th>
+            <th style="width:15%;">LINE WEIGHTS</th>
+            <th style="width:30%;">NOTES</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% set total_weight = namespace(value=0) %}
+        {% for item in items %}
+        {% set total_weight.value = total_weight.value + (item.line_total_lbs or 0) %}
+        <tr>
+            <td>{{ item.quantity if item.quantity > 0 else '' }}</td>
+            <td class="item-name">{{ item.item_name }}</td>
+            <td>{{ "%.0f"|format(item.unit_weight_lbs or 0) }}</td>
+            <td>{{ "%.0f"|format(item.line_total_lbs or 0) if item.quantity > 0 else '0' }}</td>
+            {% if loop.index == 1 %}
+            <td rowspan="{{ row_count }}" class="notes-cell">
+                <div style="text-decoration:underline; margin-bottom:15px; font-size:24px;">NOTES</div>
+                {% if shipment.notes %}
+                {{ shipment.notes }}
+                {% endif %}
+            </td>
+            {% endif %}
+        </tr>
+        {% endfor %}
+
+        {% if items|length < 20 %}
+            {% for i in range(20 - items|length) %}
+            <tr>
+                <td>&nbsp;</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                {% if items|length == 0 and loop.index == 1 %}
+                <td rowspan="{{ row_count }}" class="notes-cell"></td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+        {% endif %}
+    </tbody>
+</table>
+
+<div class="totals-row">
+    <div>
+        <span class="total-label">TOTAL (lbs)</span>
+        <span class="total-val">{{ "%.0f"|format(total_weight.value) }}</span>
+    </div>
+    <div class="driver-sig">
+        DRIVER
+        {% if shipment.driver_signature %}
+            <img src="{{ shipment.driver_signature }}" style="height: 40px; vertical-align: bottom; border-bottom: 2px solid #000; width: 250px; margin-left: 10px;" alt="Signature">
+        {% else %}
+            <span class="sig-line"></span>
+        {% endif %}
+    </div>
+</div>
+
+<div class="bottom-boxes">
+    <div class="bottom-box left">
+        <div class="bb-title">LOADED BY</div>
+        <div class="bb-lines">
+            <div class="bb-line-group">
+                <div class="line-field" data-label="Print"></div>
+                <div class="bb-right-col">
+                    <div>Trailer #</div>
+                    <div>On Site</div>
+                    <div>Leave Site</div>
+                </div>
+            </div>
+            <div class="bb-line-group">
+                <div class="line-field" data-label="Signature"></div>
+            </div>
+        </div>
+    </div>
+    <div class="bottom-box">
+        <div class="bb-title">UN-LOADED BY</div>
+        <div class="bb-lines" style="margin-bottom: 40px;"> <!-- Added bottom margin to clear absolute weight box -->
+            <div class="bb-line-group">
+                <div class="line-field" data-label="Print"></div>
+                <div class="bb-right-col">
+                    <div>Trailer #</div>
+                    <div>On Site</div>
+                    <div>Leave Site</div>
+                </div>
+            </div>
+            <div class="bb-line-group">
+                <div class="line-field" data-label="Signature"></div>
+            </div>
+        </div>
+        <div class="total-weight-box">
+            <span>TOTAL WEIGHT</span>
+            <span>{{ "%.0f"|format(total_weight.value) }}</span>
+        </div>
+    </div>
+</div>
+
+<div class="no-print" style="margin-top: 20px; text-align: center;">
+    {% if not shipment.driver_signature %}
+    <div style="margin-bottom: 20px; border: 2px solid #3b82f6; border-radius: 8px; padding: 10px; display: inline-block; background: #fff;">
+        <h3 style="margin-top: 0;">Driver E-Signature</h3>
+        <canvas id="sig-canvas" width="400" height="150" style="border: 1px solid #ccc; border-radius: 4px; cursor: crosshair;"></canvas>
+        <div style="margin-top: 10px;">
+            <button type="button" id="clearBolSignatureButton" style="padding: 8px 16px; background: #ef4444; color: white; border: none; border-radius: 4px; cursor: pointer;">Clear</button>
+            <button type="button" id="saveBolSignatureButton" style="padding: 8px 16px; background: #10b981; color: white; border: none; border-radius: 4px; cursor: pointer; margin-left: 10px;">Save Signature</button>
+        </div>
+    </div>
+    <br>
+    {% endif %}
+    <button type="button" id="printBolButton" style="padding: 10px 20px; font-size: 16px; background: #d35400; color: white; border: none; border-radius: 4px; cursor: pointer;">Print BOL</button>
+</div>
+
+<style>
+    @media print {
+        .no-print { display: none !important; }
+        /* Force background images and colors to print */
+        body {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+    }
+</style>
+
+{% if not shipment.driver_signature %}
+<script src="{{ url_for('static', filename='js/pages/print-bol.js') }}" data-shipment-id="{{ shipment.id }}"></script>
+{% endif %}
+
+</body>
+</html>

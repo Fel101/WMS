@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+{% block title %}Load Diagram - {{ shipment.route_code }} - WMS{% endblock %}
+{% block page_title %}Load Diagram{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Home</a><span class="breadcrumb-sep">/</span><a href="{{ url_for('shipments_list') }}">Shipments</a><span class="breadcrumb-sep">/</span><a href="{{ url_for('shipment_detail', shipment_id=shipment.id) }}">{{ shipment.route_code }}</a><span class="breadcrumb-sep">/</span>Load Diagram{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <h2 style="font-size:1.25rem; font-weight:700; margin-bottom:0.25rem;">Load Diagram — {{ shipment.route_code }}</h2>
+        <p style="color:var(--text-muted); font-size:0.85rem;">Drag items to arrange the load or use Auto-Pack to start.</p>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        <button class="btn btn-warning" type="button" id="autoLayoutButton"><i class="fas fa-wand-magic-sparkles"></i> Auto-Pack Unlocked</button>
+        <a href="{{ url_for('shipment_detail', shipment_id=shipment.id) }}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Back</a>
+    </div>
+</div>
+
+{% if regeneration_source %}
+<div class="alert alert-warning" style="margin-bottom:1.25rem;">
+    <i class="fas fa-rotate"></i>
+    <div>
+        <strong>Regenerating {{ regeneration_source.name }}.</strong>
+        Current packing rules and material profiles will be applied, then the
+        new version will be saved as a separate diagram.
+    </div>
+</div>
+{% endif %}
+
+<!-- Info Alert -->
+<div class="alert alert-info" style="margin-bottom:1.25rem;">
+    <i class="fas fa-info-circle"></i>
+    <div>
+        <strong>Scale:</strong> 1 inch = 3 pixels — <strong>Nose:</strong> Red border (cab end) — <strong>Tail:</strong> Green border (doors) — drag items to move; use the editing controls to rotate or lock.
+    </div>
+</div>
+
+<div style="display:grid; grid-template-columns: 320px 1fr; gap:1.25rem;">
+    <!-- Items Palette -->
+    <div>
+        <div class="card" style="margin-bottom:1.25rem;">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-boxes-stacked" style="color:var(var(--accent-blue));"></i> Shipment Items</span>
+            </div>
+            <div class="card-body">
+                <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.75rem;">Click items to add to trailer. Drag to reposition.</p>
+                <div id="unplacedItems" style="display:flex; flex-wrap:wrap; gap:6px; background:var(var(--bg-raised)); padding:10px; min-height:120px; border:2px dashed var(--border-color); border-radius:var(--radius-md);">
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom:1.25rem;">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-pen-ruler" style="color:var(--accent-blue);"></i> Editing Controls</span>
+            </div>
+            <div class="card-body">
+                <div class="diagram-edit-controls">
+                    <button class="btn btn-ghost" type="button" id="undoDiagramButton" disabled><i class="fas fa-rotate-left"></i> Undo</button>
+                    <button class="btn btn-ghost" type="button" id="redoDiagramButton" disabled><i class="fas fa-rotate-right"></i> Redo</button>
+                    <button class="btn btn-ghost" type="button" id="rotateItemButton" disabled><i class="fas fa-arrows-rotate"></i> Rotate 90°</button>
+                    <button class="btn btn-ghost" type="button" id="lockItemButton" disabled><i class="fas fa-lock"></i> Lock</button>
+                </div>
+                <p id="diagram-selection-status" class="diagram-selection-status">Select an item to rotate or lock it.</p>
+                <p class="diagram-edit-help">Moves snap to a 2-inch grid and nearby row or edge alignments. Keyboard: Ctrl/Cmd+Z to undo, Ctrl/Cmd+Y to redo.</p>
+            </div>
+        </div>
+
+        <!-- Save -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-floppy-disk" style="color:var(--accent-green);"></i> Save Layout</span>
+            </div>
+            <div class="card-body">
+                <form id="saveForm" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="form-group">
+                        <label>Diagram Name</label>
+                        <input type="text" name="diagram_name" class="form-control" value="{% if regeneration_source %}Regenerated - {{ regeneration_source.name }}{% else %}Load Layout - {{ shipment.route_code }}{% endif %}">
+                    </div>
+                    {% if regeneration_source %}
+                    <input type="hidden" name="regenerated_from_diagram_id" value="{{ regeneration_source.id }}">
+                    {% endif %}
+                    <input type="hidden" name="positions_data" id="positions_data">
+                    <input type="hidden" name="confidence_status" id="confidence_status" value="Needs manual review">
+                    <input type="hidden" name="reference_match" id="reference_match">
+                    <button type="button" class="btn btn-success" id="saveDiagramButton" style="width:100%;"><i class="fas fa-save"></i> Save Diagram</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Live Validation -->
+        <div class="card" style="margin-top:1.25rem;">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-clipboard-check" style="color:var(--accent-blue);"></i> Pre-Save Validation</span>
+                <span id="diagram-validation-summary" class="validation-summary validation-pending">Not checked</span>
+            </div>
+            <div class="card-body">
+                <div id="diagram-validation-panel" class="diagram-validation-panel" aria-live="polite">
+                    Run Auto-Pack or place items to validate the diagram.
+                </div>
+            </div>
+        </div>
+
+        <!-- Auto-Pack Confidence -->
+        <div class="card" style="margin-top:1.25rem;">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-shield-halved" style="color:var(--accent-green);"></i> Auto-Pack Confidence</span>
+            </div>
+            <div class="card-body">
+                <div id="diagram-confidence-summary" class="confidence-status confidence-review">Needs manual review</div>
+                <p id="diagram-confidence-detail" style="font-size:0.78rem; color:var(--text-muted); margin:8px 0 0;">
+                    Place and validate the shipment materials.
+                </p>
+            </div>
+        </div>
+
+        <!-- DOT Axle Weight Card -->
+        <div class="card" style="margin-top: 1.25rem;">
+            <div class="card-header">
+                <span class="card-title"><i class="fa-solid fa-truck" style="color:var(--accent-amber);"></i> Cargo Axle Distribution</span>
+            </div>
+            <div class="card-body" style="font-size: 0.9rem;">
+                <div style="display:flex; justify-content:space-between; margin-bottom: 8px;">
+                    <span style="color:var(--text-muted);">Total Placed:</span>
+                    <strong id="cg-total-weight">0 lbs</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom: 8px;">
+                    <span style="color:var(--text-muted);">Center of Gravity:</span>
+                    <strong id="cg-distance">0.0 ft from nose</strong>
+                </div>
+
+                <hr style="border-color: var(--border-color); margin: 12px 0;">
+
+                <div style="display:flex; justify-content:space-between; margin-bottom: 4px; font-size:0.8rem;">
+                    <span style="color:var(--accent-red); font-weight:600;">Tractor Drives</span>
+                    <span style="color:var(--accent-green); font-weight:600;">Trailer Tandems</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom: 8px; font-weight:700; font-size:1.1rem;">
+                    <span style="color:var(--text-primary);"><span id="cg-lbs-drives">0</span> lbs</span>
+                    <span style="color:var(--text-primary);"><span id="cg-lbs-tandems">0</span> lbs</span>
+                </div>
+
+                <!-- Progress Bar -->
+                <div style="width: 100%; height: 12px; background: var(var(--bg-raised)); border-radius: 6px; margin: 12px 0; position: relative; overflow: hidden; border: 1px solid var(--border-color);">
+                    <!-- Drives Weight -->
+                    <div id="cg-bar-drives" style="position:absolute; left:0; top:0; height:100%; width:50%; background: var(--accent-red); transition: width 0.3s;"></div>
+                    <!-- Tandems Weight -->
+                    <div id="cg-bar-tandems" style="position:absolute; right:0; top:0; height:100%; width:50%; background: var(--accent-green); transition: width 0.3s;"></div>
+                    <!-- Center Line -->
+                    <div style="position:absolute; left:50%; top:0; height:100%; width:2px; background:white; z-index:2;"></div>
+                </div>
+
+                <div id="cg-status" style="margin-top:12px; padding:8px; border-radius:4px; background:var(var(--bg-raised)); color:var(--text-muted); text-align:center; font-weight:700;">
+                    Add items to calculate
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Trailer Canvas -->
+    <div class="card" style="overflow:visible;">
+        <div style="padding:1rem; text-align:center; color:var(--accent-red); font-weight:700; font-size:0.85rem; border-bottom:1px solid var(--border-color);">
+            <i class="fas fa-truck-front"></i> CAB / NOSE
+        </div>
+        <div style="overflow-y:auto; max-height:85vh; background:var(--bg-primary); padding:1rem;">
+            <div id="trailer" class="trailer-canvas">
+                <div style="position:absolute; left:0; width:100%; top:1728px; border-bottom:2px dashed var(--accent-orange); z-index:0;">
+                    <span style="position:absolute; right:5px; top:-20px; color:var(--accent-orange); font-size:12px; font-weight:bold; background:var(--bg-primary); padding:0 4px;">48ft</span>
+                </div>
+                <div style="position:absolute; left:0; width:100%; top:1908px; border-bottom:4px solid var(--accent-green); z-index:0;">
+                    <span style="position:absolute; right:5px; top:-20px; color:var(--accent-green); font-size:12px; font-weight:bold; background:var(--bg-primary); padding:0 4px;">53ft (DOORS)</span>
+                </div>
+            </div>
+        </div>
+        <div style="padding:1rem; text-align:center; color:var(--accent-green); font-weight:700; font-size:0.85rem; border-top:1px solid var(--border-color);">
+            <i class="fas fa-door-open"></i> TAIL / DOORS
+        </div>
+    </div>
+</div>
+
+<style>
+    /* 1 inch = 3 pixels */
+    .trailer-canvas {
+        width: 306px;
+        height: 1908px;
+        background: var(var(--bg-raised));
+        border: 4px solid var(var(--border-medium));
+        border-top: 8px solid var(--accent-red);
+        border-bottom: 8px solid var(--accent-green);
+        position: relative;
+        margin: 0 auto;
+        border-radius: var(--radius-md);
+    }
+
+    .item-block {
+        padding: 4px;
+        line-height: 1.1;
+        font-size: 10px;
+        position: absolute;
+        border: 2px solid rgba(255,255,255,0.2);
+        color: #fff;
+        font-weight: bold;
+        text-align: center;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        cursor: grab;
+        box-shadow: 2px 2px 8px rgba(0,0,0,0.4);
+        user-select: none;
+        overflow: hidden;
+        transition: box-shadow 0.15s;
+    }
+    .item-block:hover { box-shadow: 0 0 12px rgba(59, 130, 246, 0.4); }
+    .item-block:active { cursor: grabbing; }
+    .item-block.item-selected {
+        outline: 3px solid #38bdf8;
+        outline-offset: 2px;
+    }
+    .item-block.item-locked {
+        cursor: not-allowed;
+    }
+    .item-block.item-locked::after {
+        content: "\f023";
+        font-family: "Font Awesome 6 Free";
+        font-weight: 900;
+        position: absolute;
+        left: 6px;
+        top: 6px;
+        padding: 3px 5px;
+        border-radius: 999px;
+        color: #fff;
+        background: rgba(15, 23, 42, 0.88);
+        font-size: 9px;
+    }
+    .diagram-edit-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+    }
+    .diagram-edit-controls .btn {
+        justify-content: center;
+        font-size: 0.76rem;
+    }
+    .diagram-edit-controls .btn:disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+    }
+    .diagram-selection-status {
+        margin: 10px 0 0;
+        color: var(--text-primary);
+        font-size: 0.78rem;
+        font-weight: 650;
+    }
+    .diagram-edit-help {
+        margin: 6px 0 0;
+        color: var(--text-muted);
+        font-size: 0.72rem;
+        line-height: 1.35;
+    }
+    .alignment-guide {
+        position: absolute;
+        z-index: 100;
+        pointer-events: none;
+        background: #38bdf8;
+        box-shadow: 0 0 5px rgba(56, 189, 248, 0.8);
+    }
+    .alignment-guide-vertical {
+        top: 0;
+        bottom: 0;
+        width: 1px;
+    }
+    .alignment-guide-horizontal {
+        left: 0;
+        right: 0;
+        height: 1px;
+    }
+    .item-label { white-space: pre-line; }
+    .validation-summary {
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .validation-pending { background: var(--bg-raised); color: var(--text-muted); }
+    .validation-pass { background: #dcfce7; color: #166534; }
+    .validation-warning { background: #fef3c7; color: #92400e; }
+    .validation-error { background: #fee2e2; color: #991b1b; }
+    .diagram-validation-panel {
+        display: grid;
+        gap: 7px;
+        font-size: 0.78rem;
+    }
+    .validation-check {
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        gap: 7px;
+        align-items: start;
+        line-height: 1.3;
+    }
+    .validation-check-pass { color: #16a34a; }
+    .validation-check-warning { color: #d97706; }
+    .validation-check-error { color: #dc2626; }
+    #saveDiagramButton:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+    }
+
+    /* Cargo styles */
+    .item-crate-yellow { background: linear-gradient(135deg, #dca315, #c4910f); width: 288px; height: 132px; color: #0f172a; }
+    .item-crate-orange { background: linear-gradient(135deg, #c86803, #a85502); width: 288px; height: 132px; color: #fff; }
+    .item-crate-tan    { background: linear-gradient(135deg, #b49c73, #9a8560); width: 288px; height: 132px; color: #0f172a; }
+    .item-crate-brown  { background: linear-gradient(135deg, #9a6543, #74452e); width: 288px; height: 132px; color: #fff; }
+    .crate-stack-bottom { box-shadow: none; }
+    .crate-stack-top {
+        border: 2px solid rgba(15, 23, 42, 0.75);
+        box-shadow: 5px 5px 0 rgba(15, 23, 42, 0.55), 7px 7px 12px rgba(0, 0, 0, 0.35);
+    }
+    .stack-count-badge {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        padding: 3px 6px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.82);
+        color: #fff;
+        font-size: 9px;
+        line-height: 1;
+        letter-spacing: 0.04em;
+    }
+    .item-toolskid     { background: linear-gradient(135deg, var(--accent-green), #059669); width: 120px; height: 144px; color: #0f172a;}
+    .item-generic      { background: linear-gradient(135deg, #94a3b8, #64748b); width: 120px; height: 144px; color: #0f172a;}
+.item-strap { background: repeating-linear-gradient(45deg, #fbbf24, #fbbf24 10px, #000 10px, #000 20px); width: 306px; height: 12px; color: #fff; font-size: 8px; z-index: 10; border: 1px solid #000; }
+</style>
+
+<script id="load-diagram-items" type="application/json">{{ items | tojson }}</script>
+<script id="load-diagram-config" type="application/json">{{ {
+    'expected_weight': shipment.total_weight_lbs or 0,
+    'trailer_width_px': 306,
+    'trailer_length_px': 1908,
+    'reference_match': reference_match,
+    'load_instructions': load_instructions,
+    'auto_regenerate': regeneration_source is defined and regeneration_source is not none,
+    'regenerated_from_diagram_id': regeneration_source.id if regeneration_source else none
+} | tojson }}</script>
+<script src="{{ url_for('static', filename='js/pages/load-diagram.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+
+{% block title %}Travel — {{ route_code }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('route_assignments') }}" style="color: var(var(--accent-blue)); text-decoration: none; font-size: 0.9rem;">
+            <i class="fas fa-arrow-left"></i> Back to Route Assignments
+        </a>
+        <h1><i class="fas fa-plane-departure"></i> Travel — {{ route_code }}</h1>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+        <button type="button" class="btn btn-primary" id="openFlightSearchButton">
+            <i class="fas fa-search"></i> Search Flights
+        </button>
+        <a href="{{ url_for('new_travel_booking') }}?route={{ route_code }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Add Booking
+        </a>
+    </div>
+</div>
+
+<!-- Cost Summary Cards -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+    <div class="card" style="border-left: 3px solid var(--accent-blue);">
+        <div style="font-size: 0.85rem; color: var(--text-muted);">Total Estimated</div>
+        <div style="font-size: 1.75rem; font-weight: 700;">${{ "%.2f"|format(total_cost) }}</div>
+    </div>
+    <div class="card" style="border-left: 3px solid var(--accent-green);">
+        <div style="font-size: 0.85rem; color: var(--text-muted);">Booked</div>
+        <div style="font-size: 1.75rem; font-weight: 700;">${{ "%.2f"|format(booked_cost) }}</div>
+    </div>
+    <div class="card" style="border-left: 3px solid var(--accent-amber);">
+        <div style="font-size: 0.85rem; color: var(--text-muted);">Quoted</div>
+        <div style="font-size: 1.75rem; font-weight: 700;">${{ "%.2f"|format(quoted_cost) }}</div>
+    </div>
+    <div class="card" style="border-left: 3px solid var(var(--accent-blue));">
+        <div style="font-size: 0.85rem; color: var(--text-muted);">Employees</div>
+        <div style="font-size: 1.75rem; font-weight: 700;">{{ employees|length }}</div>
+    </div>
+</div>
+
+<!-- Route Info -->
+{% if shipment %}
+<div class="card" style="margin-bottom: 1.5rem;">
+    <h3 style="margin-top: 0; font-size: 1rem;"><i class="fas fa-info-circle"></i> Route Details</h3>
+    <div style="display: flex; gap: 2rem; font-size: 0.9rem;">
+        {% if shipment.bol_number %}<span><strong>BOL:</strong> {{ shipment.bol_number }}</span>{% endif %}
+        {% if shipment.status %}<span><strong>Status:</strong> <span class="badge badge-blue">{{ shipment.status|title }}</span></span>{% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Employee Travel Tables -->
+{% for emp in employees %}
+<div class="card" style="margin-bottom: 1.25rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-color);">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div class="avatar" style="background: {% if emp.role == 'crew_lead' %}var(var(--accent-blue)){% elif emp.role == 'driver' %}var(var(--accent-blue)){% else %}var(--accent-blue){% endif %};">
+                {{ emp.name.split()[0][0] }}{{ emp.name.split()[-1][0] }}
+            </div>
+            <span class="fw-semibold">{{ emp.name }}</span>
+            {% if emp.role %}<span class="badge badge-cyan" style="font-size: 0.75rem;">{{ (emp.role or 'crew')|replace('_', ' ')|title }}</span>{% endif %}
+        </div>
+    </div>
+
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Trip</th>
+                <th>Airline / Flight</th>
+                <th>Route</th>
+                <th>Dates & Times</th>
+                <th>Cost</th>
+                <th>Ref #</th>
+                <th>Status</th>
+                <th style="width: 100px;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for b in emp.bookings %}
+            <tr>
+                <td><span class="badge badge-{{ 'blue' if b.trip_type == 'outbound' else 'purple' }}">{{ (b.trip_type or '')|title }}</span></td>
+                <td>{{ b.airline or '<span class="text-muted">—</span>' | safe }}<br><small class="text-muted">{{ b.flight_number or '' }}</small></td>
+                <td>{{ b.departure_airport or '??' }} → {{ b.arrival_airport or '??' }}</td>
+                <td>
+                    {% if b.departure_date %}
+                        <div>{{ b.departure_date }}</div>
+                        <small class="text-muted">{{ b.departure_time or '' }}</small>
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td>${{ "%.2f"|format(b.cost) if b.cost else '<span class="text-muted">—</span>' | safe }}</td>
+                <td>{{ b.booking_reference or '<span class="text-muted">—</span>' | safe }}</td>
+                <td><span class="badge badge-{{ 'success' if b.status == 'booked' else 'amber' if b.status == 'quoted' else 'danger' }}">{{ (b.status or 'quoted')|title }}</span></td>
+                <td>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <!-- Inline Edit Form -->
+                        <form method="POST" action="{{ url_for('update_travel_booking', booking_id=b.id) }}" class="inline-edit-form" style="display: inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-ghost" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                        </form>
+                        <!-- Delete Form -->
+                        <form method="POST" action="{{ url_for('delete_travel_booking', booking_id=b.id) }}" style="display: inline;" data-confirm="Delete this booking?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-ghost" title="Delete" style="color: var(--accent-red);">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endfor %}
+
+<!-- Empty State -->
+{% if not employees %}
+<div class="card" style="text-align: center; padding: 3rem;">
+    <i class="fas fa-plane" style="font-size: 2.5rem; opacity: 0.3;"></i>
+    <p style="color: var(--text-muted); margin-top: 1rem;">No travel bookings yet for this route.</p>
+    <a href="{{ url_for('new_travel_booking') }}?route={{ route_code }}" class="btn btn-primary"><i class="fas fa-plus"></i> Add First Booking</a>
+</div>
+{% endif %}
+
+<!-- Edit Modal (shown via JS) -->
+<div id="editModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 600px; max-height: 85vh; overflow-y: auto;">
+        <div class="modal-header">
+            <h3><i class="fas fa-edit"></i> Edit Booking</h3>
+            <button type="button" class="btn btn-ghost modal-close" data-close-edit-modal>
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <form method="POST" id="editForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div style="padding: 1.5rem;">
+                <div class="form-group">
+                    <label for="editAirline">Airline</label>
+                    <input type="text" id="editAirline" name="airline" placeholder="e.g., Allegiant, Southwest">
+                </div>
+                <div class="form-group">
+                    <label for="editFlightNumber">Flight Number</label>
+                    <input type="text" id="editFlightNumber" name="flight_number" placeholder="e.g., G4 2236">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.75rem; align-items: end;">
+                    <div class="form-group">
+                        <label for="editDepAirport">Departure Airport</label>
+                        <input type="text" id="editDepAirport" name="departure_airport" placeholder="IND" maxlength="3" style="text-transform: uppercase;">
+                    </div>
+                    <span class="fw-semibold">→</span>
+                    <div class="form-group">
+                        <label for="editArrAirport">Arrival Airport</label>
+                        <input type="text" id="editArrAirport" name="arrival_airport" placeholder="FLL" maxlength="3" style="text-transform: uppercase;">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label for="editDepDate">Departure Date</label>
+                        <input type="date" id="editDepDate" name="departure_date">
+                    </div>
+                    <div class="form-group">
+                        <label for="editDepTime">Departure Time</label>
+                        <input type="time" id="editDepTime" name="departure_time">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label for="editRetDate">Return Date</label>
+                        <input type="date" id="editRetDate" name="return_date">
+                    </div>
+                    <div class="form-group">
+                        <label for="editRetTime">Return Time</label>
+                        <input type="time" id="editRetTime" name="return_time">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label for="editCost">Cost ($)</label>
+                        <input type="number" id="editCost" name="cost" step="0.01" min="0" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label for="editRef">Booking Reference</label>
+                        <input type="text" id="editRef" name="booking_reference" placeholder="Confirmation #">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="editStatus">Status</label>
+                    <select id="editStatus" name="status">
+                        <option value="quoted">Quoted</option>
+                        <option value="booked">Booked</option>
+                        <option value="cancelled">Cancelled</option>
+                        <option value="no-fly">No Fly</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="editSeat">Seat Assignment</label>
+                    <input type="text" id="editSeat" name="seat_assignment" placeholder="e.g., 12A">
+                </div>
+                <div class="form-group">
+                    <label for="editNotes">Notes</label>
+                    <textarea id="editNotes" name="notes" rows="2" placeholder="Optional notes..."></textarea>
+                </div>
+            </div>
+            <div style="padding: 1rem 1.5rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-ghost" data-close-edit-modal>Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Flight Search Widget Modal -->
+<div id="flightSearchModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 900px; max-height: 90vh; overflow-y: auto;">
+        <div class="modal-header">
+            <h3><i class="fas fa-search"></i> Search Flights</h3>
+            <button type="button" class="btn btn-ghost modal-close" data-close-flight-search>
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <!-- Search Form -->
+        <form id="flightSearchForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div style="padding: 1.5rem;">
+                <div class="form-group">
+                    <label>From</label>
+                    <input type="text" id="searchOrigin" placeholder="e.g., IND" maxlength="3" style="text-transform: uppercase;" required>
+                </div>
+                <div class="form-group">
+                    <label>To</label>
+                    <input type="text" id="searchDestination" placeholder="e.g., FLL" maxlength="3" style="text-transform: uppercase;" required>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.75rem; align-items: end;">
+                    <div class="form-group">
+                        <label for="searchDepDate">Departure Date</label>
+                        <input type="date" id="searchDepDate" name="departure_date" required>
+                    </div>
+                    <span style="padding-bottom: 0.5rem; color: var(--text-muted);">↔</span>
+                    <div class="form-group">
+                        <label for="searchRetDate">Return Date (optional)</label>
+                        <input type="date" id="searchRetDate" name="return_date">
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: center; margin-top: 1rem;">
+                    <button type="submit" class="btn btn-primary" id="searchBtn">
+                        <i class="fas fa-search"></i> Search Flights
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Loading State -->
+        <div id="flightSearchLoading" style="display: none; padding: 3rem; text-align: center;">
+            <i class="fas fa-spinner fa-spin" style="font-size: 2rem; color: var(var(--accent-blue));"></i>
+            <p style="color: var(--text-muted); margin-top: 1rem;">Searching flights...</p>
+        </div>
+
+        <!-- Results Table -->
+        <div id="flightSearchResults" style="display: none; padding: 0 1.5rem 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h4 style="margin: 0;"><i class="fas fa-plane"></i> Results (sorted by price)</h4>
+                <span id="flightSearchMsg" style="font-size: 0.85rem; color: var(--text-muted);"></span>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Airline</th>
+                        <th>Flight #</th>
+                        <th>Route</th>
+                        <th>Dates & Times</th>
+                        <th>Stops</th>
+                        <th>Price</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="flightResultsBody">
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Book Flight Modal (shown after selecting a flight) -->
+        <div id="bookFlightModal" class="modal-overlay" style="display: none;">
+            <div class="modal-content" style="max-width: 500px;">
+                <div class="modal-header">
+                    <h3><i class="fas fa-check-circle"></i> Book This Flight</h3>
+                    <button type="button" class="btn btn-ghost modal-close" data-close-book-flight>
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <form id="bookFlightForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" id="bookQuoteId" name="quote_id">
+                    <div style="padding: 1.5rem;">
+                        <!-- Flight Summary -->
+                        <div class="card" style="margin-bottom: 1rem; padding: 1rem;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                                <strong id="bookAirline"></strong>
+                                <span style="font-size: 1.25rem; color: var(--accent-green); font-weight: 700;" id="bookPrice"></span>
+                            </div>
+                            <div style="display: flex; gap: 1rem; font-size: 0.85rem; color: var(--text-muted);">
+                                <span id="bookRoute"></span>
+                                <span id="bookDates"></span>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="bookEmployee">Assign to Employee</label>
+                            <select id="bookEmployee" name="employee_id" required>
+                                <option value="">— Select employee —</option>
+                                {% for emp in employees %}
+                                <option value="{{ emp.id }}">{{ emp.first_name }} {{ emp.last_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="bookRouteCode">Route Code</label>
+                            <input type="text" id="bookRouteCode" value="{{ route_code }}" readonly style="background: var(var(--bg-raised));">
+                        </div>
+                        <div class="form-group">
+                            <label for="bookTripType">Trip Type</label>
+                            <select id="bookTripType" name="trip_type">
+                                <option value="outbound">Outbound</option>
+                                <option value="return">Return</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="padding: 1rem 1.5rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 0.75rem;">
+                        <button type="button" class="btn btn-ghost" data-close-book-flight>Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> Confirm Booking</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+#editModal.modal-overlay, #flightSearchModal.modal-overlay, #bookFlightModal.modal-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5); z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+}
+#editModal .modal-content, #flightSearchModal .modal-content, #bookFlightModal .modal-content {
+    background: var(--bg-primary); border-radius: var(--radius-lg);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3); width: 90%; max-width: 600px;
+}
+#editModal .modal-header, #flightSearchModal .modal-header, #bookFlightModal .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color);
+}
+#editModal .modal-header h3, #flightSearchModal .modal-header h3, #bookFlightModal .modal-header h3 { margin: 0; }
+.inline-edit-form button { font-size: 0.8rem; }
+</style>
+
+<script src="{{ url_for('static', filename='js/pages/travel-summary.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}My Flights — WMS{% endblock %}
+{% block page_title %}My Flights{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('crew_dashboard') }}">Dashboard</a>/Flights{% endblock %}
+
+{% block content %}
+<div style="max-width: 900px; margin: 0 auto;">
+
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <h3 style="margin: 0 0 1rem 0; font-size: 1.1rem;">All Flight Bookings</h3>
+
+        {% if flights %}
+        <div style="overflow-x: auto;">
+            <table style="width: 100%; min-width: 650px; font-size: 0.85rem;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--border-color);">
+                        <th style="text-align: left; padding: 0.75rem; color: var(--text-muted); font-weight: 500;">Type</th>
+                        <th style="text-align: left; padding: 0.75rem; color: var(--text-muted); font-weight: 500;">Route / Event</th>
+                        <th style="text-align: left; padding: 0.75rem; color: var(--text-muted); font-weight: 500;">Airline</th>
+                        <th style="text-align: left; padding: 0.75rem; color: var(--text-muted); font-weight: 500;">Flight #</th>
+                        <th style="text-align: left; padding: 0.75rem; color: var(--text-muted); font-weight: 500;">Route</th>
+                        <th style="text-align: left; padding: 0.75rem; color: var(--text-muted); font-weight: 500;">Departure</th>
+                        <th style="text-align: left; padding: 0.75rem; color: var(--text-muted); font-weight: 500;">Confirmation #</th>
+                        <th style="text-align: left; padding: 0.75rem; color: var(--text-muted); font-weight: 500;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for flight in flights %}
+                    <tr style="border-bottom: 1px solid var(var(--border-medium));">
+                        <td style="padding: 0.75rem;">
+                            <span class="badge {{ 'blue' if flight.trip_type == 'outbound' else 'green' }}">
+                                {{ flight.trip_type|title }}
+                            </span>
+                        </td>
+                        <td style="padding: 0.75rem; font-weight: 600;">{{ flight.route_code }}</td>
+                        <td style="padding: 0.75rem;">{{ flight.airline or '—' }}</td>
+                        <td style="padding: 0.75rem; font-family: monospace;">{{ flight.flight_number or '—' }}</td>
+                        <td style="padding: 0.75rem;">{{ flight.departure_airport or '?' }} → {{ flight.arrival_airport or '?' }}</td>
+                        <td style="padding: 0.75rem;">
+                            {{ flight.departure_date }}<br>
+                            <span style="color: var(--text-muted); font-size: 0.8rem;">{{ flight.departure_time or 'TBD' }}</span>
+                        </td>
+                        <td style="padding: 0.75rem; font-family: monospace; font-weight: 600; color: var(--accent-blue);">
+                            {{ flight.booking_reference or '—' }}
+                        </td>
+                        <td style="padding: 0.75rem;">
+                            <span class="badge badge-{{ 'green' if flight.status == 'booked' else 'orange' if flight.status == 'quoted' else 'red' }}">
+                                {{ (flight.status or 'unknown')|title }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 1rem;">
+            Showing {{ flights|length }} flight{{ 's' if flights|length != 1 else '' }} across all routes.
+        </p>
+        {% else %}
+        <div style="text-align: center; padding: 2rem;">
+            <i class="fas fa-plane" style="font-size: 2.5rem; color: var(--text-muted); margin-bottom: 0.75rem;"></i>
+            <h4 style="margin: 0 0 0.5rem 0; color: var(--text-secondary);">No flights yet</h4>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">Your manager will add flight info when bookings are made.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

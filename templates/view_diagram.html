@@ -1,0 +1,474 @@
+{% extends "base.html" %}
+{% block title %}Load Diagram - {{ diagram.name }} - WMS{% endblock %}
+{% block page_title %}Load Diagram View{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Home</a><span class="breadcrumb-sep">/</span><a href="{{ url_for('shipments_list') }}">Shipments</a><span class="breadcrumb-sep">/</span><a href="{{ url_for('shipment_detail', shipment_id=diagram.shipment_id) }}">{{ diagram.route_code }}</a><span class="breadcrumb-sep">/</span>{{ diagram.name }}{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <h2 style="font-size:1.25rem; font-weight:700; margin-bottom:0.25rem;"><i class="fas fa-drafting-compass" style="color:var(var(--accent-blue));"></i> {{ diagram.name }}</h2>
+        <p style="color:var(--text-muted); font-size:0.85rem;">Load diagram for {{ diagram.route_code }} - Created {{ diagram.created_at[:10] if diagram.created_at else '-' }}</p>
+    </div>
+    <div class="no-print" style="display:flex; gap:0.5rem;">
+        <a href="{{ url_for('shipment_detail', shipment_id=diagram.shipment_id) }}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Back</a>
+        <button type="button" id="printDiagramButton" class="btn btn-warning"><i class="fas fa-print"></i> Print</button>
+    </div>
+</div>
+
+{% if not version_status.is_current %}
+<div class="alert alert-warning no-print" style="margin-bottom:1rem;">
+    <i class="fas fa-triangle-exclamation"></i>
+    <div style="flex:1;">
+        <strong>{{ 'Legacy diagram' if version_status.status == 'legacy' else 'Packing rules changed' }}</strong>
+        <div>{{ version_status.message }}</div>
+    </div>
+    {% if current_user.role in ['admin', 'manager'] %}
+    <form action="{{ url_for('regenerate_load_diagram', diagram_id=diagram.id) }}" method="POST" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-warning">
+            <i class="fas fa-rotate"></i> Regenerate with Current Rules
+        </button>
+    </form>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="card diagram-screen-only" style="margin-bottom:1rem;">
+    <div class="card-body" style="display:flex; align-items:center; justify-content:space-between; gap:1rem;">
+        <div>
+            <div style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; font-weight:700;">Auto-Pack Confidence</div>
+            <div id="saved-confidence-status" class="confidence-status confidence-review">Needs manual review</div>
+        </div>
+        <div style="font-size:0.78rem; color:var(--text-muted); text-align:right;">
+            <div id="saved-reference-match"></div>
+            <div style="margin-top:4px;">
+                Rules: {{ data.packing_rule_version or 'unversioned' }} ·
+                Profiles: {{ data.profile_revision or 'unversioned' }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card diagram-screen-only" style="overflow:visible;">
+    <div style="padding:1rem; text-align:center; color:var(--accent-red); font-weight:700; font-size:0.85rem; border-bottom:1px solid var(--border-color);">
+        <i class="fas fa-truck-front"></i> CAB / NOSE
+    </div>
+    <div style="overflow-y:auto; max-height:85vh; background:var(--bg-primary); padding:1rem; display:flex; justify-content:center;">
+        <div id="trailer" class="trailer-canvas">
+            <div style="position:absolute; left:0; width:100%; top:1728px; border-bottom:2px dashed var(--accent-orange); z-index:0;">
+                <span style="position:absolute; right:5px; top:-20px; color:var(--accent-orange); font-size:12px; font-weight:bold; background:var(--bg-primary); padding:0 4px;">48ft</span>
+            </div>
+            <div style="position:absolute; left:0; width:100%; top:1908px; border-bottom:4px solid var(--accent-green); z-index:0;">
+                <span style="position:absolute; right:5px; top:-20px; color:var(--accent-green); font-size:12px; font-weight:bold; background:var(--bg-primary); padding:0 4px;">53ft (DOORS)</span>
+            </div>
+        </div>
+    </div>
+    {% if diagram.description %}
+    <div style="padding:1rem 1.25rem; background:var(var(--bg-raised)); border-top:1px solid var(--border-color);">
+        <strong style="color:var(--text-primary);"><i class="fas fa-info-circle" style="color:var(--accent-blue); margin-right:0.3rem;"></i>Description:</strong>
+        <span style="color:var(--text-secondary); margin-left:0.5rem;">{{ diagram.description }}</span>
+    </div>
+    {% endif %}
+</div>
+
+<section class="loader-print-sheet" aria-label="Loader print sheet">
+    <header class="loader-print-header">
+        <div>
+            <div class="loader-print-kicker">LOADER SHEET</div>
+            <h1>{{ diagram.name }}</h1>
+            <div class="loader-print-subtitle">
+                Route {{ loader_print_summary.route_code }} ·
+                BOL {{ loader_print_summary.bol_number }} ·
+                Created {{ diagram.created_at[:10] if diagram.created_at else '-' }}
+            </div>
+        </div>
+        <div class="loader-readiness loader-readiness-{{ loader_print_summary.readiness_key }}">
+            {{ loader_print_summary.readiness_status }}
+        </div>
+    </header>
+
+    <div class="loader-print-metrics">
+        <div>
+            <span>BOL weight</span>
+            <strong>{{ "{:,.0f}".format(loader_print_summary.bol_weight_lbs) }} lb</strong>
+        </div>
+        <div>
+            <span>Diagram cargo</span>
+            <strong>{{ "{:,.0f}".format(loader_print_summary.axles.total_weight_lbs) }} lb</strong>
+        </div>
+        <div>
+            <span>Center of gravity</span>
+            <strong>{{ "{:.1f}".format(loader_print_summary.axles.cg_feet_from_nose) }} ft from nose</strong>
+        </div>
+        <div>
+            <span>Drive cargo estimate</span>
+            <strong>{{ "{:,.0f}".format(loader_print_summary.axles.drive_weight_lbs) }} lb</strong>
+        </div>
+        <div>
+            <span>Tandem cargo estimate</span>
+            <strong>{{ "{:,.0f}".format(loader_print_summary.axles.tandem_weight_lbs) }} lb</strong>
+        </div>
+        <div>
+            <span>Validation</span>
+            <strong>{{ loader_print_summary.confidence_status }}</strong>
+        </div>
+    </div>
+
+    <div class="loader-axle-status loader-axle-{{ loader_print_summary.axles.status_key }}">
+        {{ loader_print_summary.axles.status }}
+        <small>Cargo-only planning estimate; verify legal axle weights on certified scales.</small>
+    </div>
+
+    <div class="loader-print-diagram">
+        <div class="loader-end-marker loader-nose-marker">CAB / NOSE · LOAD FIRST</div>
+        <div id="print-trailer-horizontal" class="print-trailer-horizontal"></div>
+        <div class="loader-end-marker loader-door-marker">TAIL / DOORS · LOAD LAST</div>
+    </div>
+
+    <div class="loader-print-details">
+        <section class="loader-print-panel loader-sequence-panel">
+            <h2>Numbered loading sequence — nose to doors</h2>
+            {% if loader_print_summary.loading_sequence %}
+            <ol class="loader-sequence-list">
+                {% for step in loader_print_summary.loading_sequence %}
+                <li value="{{ step.number }}">
+                    <strong>{{ "{:.1f}".format(step.feet_from_nose) }} ft:</strong>
+                    {% for part in step.parts %}
+                        {{ part.display_text }}{% if not loop.last %}; {% endif %}
+                    {% endfor %}
+                    {% if step.weight_lbs %}<small>{{ "{:,.0f}".format(step.weight_lbs) }} lb</small>{% endif %}
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p>No positioned equipment was saved.</p>
+            {% endif %}
+        </section>
+
+        <div class="loader-print-sidebar">
+            <section class="loader-print-panel">
+                <h2>Strap positions</h2>
+                {% if loader_print_summary.straps %}
+                <ul>
+                    {% for strap in loader_print_summary.straps %}
+                    <li><strong>{{ "{:.1f}".format(strap.feet_from_nose) }} ft from nose:</strong> {{ strap.label }}</li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p>No strap is shown on this saved diagram.</p>
+                {% endif %}
+            </section>
+
+            <section class="loader-print-panel">
+                <h2>Special instructions</h2>
+                {% if loader_print_summary.instructions %}
+                <ul>
+                    {% for instruction in loader_print_summary.instructions %}
+                    <li>{{ instruction }}</li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p>No special instructions recorded.</p>
+                {% endif %}
+            </section>
+
+            <section class="loader-print-panel">
+                <h2>Legend</h2>
+                <div class="loader-print-legend">
+                    {% for entry in loader_print_summary.legend %}
+                    <span><i class="{{ entry.css_class }}"></i>{{ entry.label }}</span>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+    </div>
+
+    {% if not version_status.is_current %}
+    <div class="loader-version-warning">
+        <strong>DO NOT LOAD WITHOUT MANAGER REVIEW:</strong>
+        {{ loader_print_summary.version_message }}
+    </div>
+    {% endif %}
+</section>
+
+<style>
+    /* Same styles as load_diagram for 1:1 match */
+    .trailer-canvas {
+        width: 306px;
+        height: 1908px;
+        background: var(var(--bg-raised));
+        border: 4px solid var(var(--border-medium));
+        border-top: 8px solid var(--accent-red);
+        border-bottom: 8px solid var(--accent-green);
+        position: relative;
+        margin: 0 auto;
+        border-radius: var(--radius-md);
+    }
+
+    .item-block {
+        padding: 4px;
+        line-height: 1.1;
+        font-size: 10px;
+        position: absolute;
+        border: 2px solid rgba(255,255,255,0.2);
+        color: #fff;
+        font-weight: bold;
+        text-align: center;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        box-shadow: 2px 2px 8px rgba(0,0,0,0.4);
+        user-select: none;
+        overflow: hidden;
+    }
+    .item-label { white-space: pre-line; }
+
+    .item-crate-yellow { background: linear-gradient(135deg, #dca315, #c4910f); color: #0f172a; }
+    .item-crate-orange { background: linear-gradient(135deg, #c86803, #a85502); color: #fff; }
+    .item-crate-tan    { background: linear-gradient(135deg, #b49c73, #9a8560); color: #0f172a; }
+    .item-crate-brown  { background: linear-gradient(135deg, #9a6543, #74452e); color: #fff; }
+    .crate-stack-bottom { box-shadow: none; }
+    .crate-stack-top {
+        border: 2px solid rgba(15, 23, 42, 0.75);
+        box-shadow: 5px 5px 0 rgba(15, 23, 42, 0.55), 7px 7px 12px rgba(0, 0, 0, 0.35);
+    }
+    .stack-count-badge {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        padding: 3px 6px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.82);
+        color: #fff;
+        font-size: 9px;
+        line-height: 1;
+        letter-spacing: 0.04em;
+    }
+    .item-toolskid     { background: linear-gradient(135deg, var(--accent-green), #059669); color: #0f172a;}
+    .item-generic      { background: linear-gradient(135deg, #94a3b8, #64748b); color: #0f172a;}
+
+    .loader-print-sheet { display: none; }
+
+    @media print {
+        @page { size: letter landscape; margin: 0.3in; }
+        body { background: white !important; color: black !important; }
+        .section-header,
+        .diagram-screen-only { display: none !important; }
+        .loader-print-sheet {
+            display: block !important;
+            color: #111827;
+            font-family: Arial, sans-serif;
+        }
+        .loader-print-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            padding-bottom: 7px;
+            border-bottom: 3px solid #111827;
+        }
+        .loader-print-kicker {
+            color: #475569;
+            font-size: 8pt;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+        }
+        .loader-print-header h1 {
+            margin: 2px 0;
+            font-size: 18pt;
+            line-height: 1.05;
+        }
+        .loader-print-subtitle { font-size: 9pt; font-weight: 700; }
+        .loader-readiness {
+            padding: 7px 10px;
+            border: 2px solid;
+            border-radius: 5px;
+            font-size: 10pt;
+            font-weight: 900;
+            text-transform: uppercase;
+        }
+        .loader-readiness-ready { color: #166534; border-color: #166534; background: #dcfce7; }
+        .loader-readiness-review { color: #991b1b; border-color: #991b1b; background: #fee2e2; }
+        .loader-print-metrics {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            border: 1px solid #64748b;
+            border-radius: 4px;
+            margin-top: 7px;
+        }
+        .loader-print-metrics > div {
+            min-width: 0;
+            padding: 5px 7px;
+            border-right: 1px solid #cbd5e1;
+        }
+        .loader-print-metrics > div:last-child { border-right: 0; }
+        .loader-print-metrics span {
+            display: block;
+            color: #475569;
+            font-size: 6.5pt;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .loader-print-metrics strong {
+            display: block;
+            margin-top: 1px;
+            font-size: 9pt;
+            line-height: 1.1;
+        }
+        .loader-axle-status {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 5px;
+            padding: 4px 7px;
+            border: 1px solid;
+            border-radius: 3px;
+            font-size: 8pt;
+            font-weight: 800;
+        }
+        .loader-axle-status small { font-size: 6.5pt; font-weight: 500; }
+        .loader-axle-ready { color: #166534; border-color: #86efac; background: #f0fdf4; }
+        .loader-axle-warning { color: #92400e; border-color: #fcd34d; background: #fffbeb; }
+        .loader-axle-error { color: #991b1b; border-color: #fca5a5; background: #fef2f2; }
+        .loader-axle-empty { color: #475569; border-color: #cbd5e1; background: #f8fafc; }
+        .loader-print-diagram {
+            display: grid;
+            grid-template-columns: 46px 954px 46px;
+            align-items: stretch;
+            justify-content: center;
+            margin-top: 7px;
+        }
+        .print-trailer-horizontal {
+            position: relative;
+            width: 954px;
+            height: 153px;
+            box-sizing: content-box;
+            overflow: hidden;
+            border: 3px solid #1f2937;
+            border-left: 7px solid #dc2626;
+            border-right: 7px solid #16a34a;
+            background:
+                linear-gradient(90deg, transparent 90.5%, rgba(217,119,6,0.35) 90.5% 90.7%, transparent 90.7%),
+                #fff;
+        }
+        .loader-end-marker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3px;
+            font-size: 7pt;
+            font-weight: 900;
+            line-height: 1.1;
+            text-align: center;
+            writing-mode: vertical-rl;
+        }
+        .loader-nose-marker { color: #b91c1c; transform: rotate(180deg); }
+        .loader-door-marker { color: #15803d; }
+        .print-load-item {
+            position: absolute;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 1px;
+            border: 1px solid #111827;
+            color: #111827 !important;
+            font-size: 6.5pt;
+            font-weight: 900;
+            line-height: 1;
+            text-align: center;
+        }
+        .print-load-item .print-step-badge {
+            position: absolute;
+            left: 1px;
+            top: 1px;
+            min-width: 11px;
+            padding: 1px 2px;
+            border-radius: 999px;
+            background: #111827;
+            color: #fff;
+            font-size: 6pt;
+            line-height: 1;
+        }
+        .print-load-item.item-strap {
+            z-index: 20;
+            padding: 0;
+            background: repeating-linear-gradient(45deg, #fbbf24, #fbbf24 4px, #111 4px, #111 8px) !important;
+        }
+        .loader-print-details {
+            display: grid;
+            grid-template-columns: minmax(0, 2.1fr) minmax(260px, 1fr);
+            gap: 8px;
+            margin-top: 7px;
+            align-items: start;
+        }
+        .loader-print-panel {
+            padding: 5px 7px;
+            border: 1px solid #94a3b8;
+            border-radius: 3px;
+            break-inside: avoid;
+        }
+        .loader-print-panel h2 {
+            margin: 0 0 4px;
+            font-size: 8pt;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .loader-print-panel p,
+        .loader-print-panel ul { margin: 0; font-size: 7pt; }
+        .loader-print-panel ul { padding-left: 14px; }
+        .loader-print-sidebar { display: grid; gap: 5px; }
+        .loader-sequence-list {
+            columns: 2;
+            column-gap: 22px;
+            margin: 0;
+            padding-left: 22px;
+            font-size: 7.5pt;
+        }
+        .loader-sequence-list li {
+            padding: 1px 0 2px 2px;
+            break-inside: avoid;
+        }
+        .loader-sequence-list li::marker { font-weight: 900; }
+        .loader-sequence-list small {
+            margin-left: 4px;
+            color: #475569;
+            white-space: nowrap;
+        }
+        .loader-print-legend {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2px 8px;
+            font-size: 6.5pt;
+        }
+        .loader-print-legend span { display: flex; align-items: center; gap: 4px; }
+        .loader-print-legend i {
+            display: inline-block;
+            width: 12px;
+            height: 7px;
+            flex: 0 0 auto;
+            border: 1px solid #111827;
+        }
+        .loader-version-warning {
+            margin-top: 6px;
+            padding: 5px 7px;
+            border: 2px solid #991b1b;
+            background: #fee2e2;
+            color: #991b1b;
+            font-size: 8pt;
+        }
+        .item-crate-yellow { background: #ffd700 !important; }
+        .item-crate-orange { background: #ff8c00 !important; }
+        .item-crate-tan { background: #d2b48c !important; }
+        .item-crate-brown { background: #a0522d !important; }
+        .crate-stack-top { box-shadow: 4px 4px 0 #666 !important; }
+        /* Add other print colors if needed */
+    }
+.item-strap { background: repeating-linear-gradient(45deg, #fbbf24, #fbbf24 10px, #000 10px, #000 20px) !important; color: #fff; font-size: 8px; z-index: 10; border: 1px solid #000 !important; }
+</style>
+
+<script id="view-diagram-data" type="application/json">{{ data | tojson }}</script>
+<script id="loader-print-data" type="application/json">{{ loader_print_summary | tojson }}</script>
+<script src="{{ url_for('static', filename='js/pages/view-diagram.js') }}"></script>
+{% endblock %}

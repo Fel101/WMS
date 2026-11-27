@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Budget Alerts - WMS{% endblock %}
+{% block page_title %}<i class="fas fa-bell"></i> Budget Alert Settings{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Dashboard</a> / <a href="{{ url_for('report_travel') }}">Travel Costs</a> / <span>Budget Alerts</span>{% endblock %}
+
+{% block content %}
+<!-- Action Bar -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+    <h2 style="margin: 0; font-size: 1.1rem; color: var(--text-muted);">Manage Budget Thresholds</h2>
+    <a href="{{ url_for('report_travel') }}" class="btn btn-outline" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+        <i class="fas fa-arrow-left"></i> Back to Travel Report
+    </a>
+</div>
+
+<!-- Current Alerts -->
+<div class="card animate-in" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-list-check" style="color:var(--accent-amber);"></i> Active Budget Alerts</span>
+    </div>
+    <div class="card-body-np">
+        {% if alerts %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Route Code</th>
+                    <th>Budget Threshold</th>
+                    <th>Alert Level</th>
+                    <th>Last Updated</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in alerts %}
+                <tr>
+                    <td><strong style="color:var(var(--accent-blue));">{{ a.route_code }}</strong></td>
+                    <td>${"{:,.2f}"|format(a.budget_threshold)}</td>
+                    <td><span class="badge badge-{{ {'info':'blue','warning':'amber','critical':'red'}[a.alert_level] or 'blue' }}">{{ a.alert_level|upper }}</span></td>
+                    <td>{{ a.updated_at[:10] if a.updated_at else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No budget alerts configured yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Set/Edit Alert Form -->
+<div class="card animate-in">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-plus-circle" style="color:var(--accent-green);"></i> Set or Update Budget Alert</span>
+    </div>
+    <div class="card-body-np" style="padding: 1.5rem;">
+        <form method="POST" action="{{ url_for('alert_settings') }}" style="display: grid; gap: 1rem; max-width: 500px;">
+            <div>
+                <label for="route_code" style="display:block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.25rem;">Route Code</label>
+                <select name="route_code" id="route_code" class="form-input" required>
+                    <option value="">— Select Route —</option>
+                    {% for r in all_routes %}
+                    <option value="{{ r.route_code }}">{{ r.route_code }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="threshold" style="display:block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.25rem;">Budget Threshold ($)</label>
+                <input type="number" name="threshold" id="threshold" class="form-input" placeholder="e.g., 10000" step="0.01" min="0" required style="width: 100%;">
+            </div>
+            <div>
+                <label for="alert_level" style="display:block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.25rem;">Alert Level</label>
+                <select name="alert_level" id="alert_level" class="form-input">
+                    <option value="info">Info (informational)</option>
+                    <option value="warning" selected>Warning (at 80%+)</option>
+                    <option value="critical">Critical (over budget only)</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary" style="padding: 0.5rem 1.5rem; align-self: flex-start;">Save Alert</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

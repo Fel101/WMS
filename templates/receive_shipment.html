@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Receive Shipment - {{ shipment.route_code }}{% endblock %}
+{% block page_title %}Receive Shipment{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Home</a><span class="breadcrumb-sep">/</span><a href="{{ url_for('shipments_list') }}">Shipments</a><span class="breadcrumb-sep">/</span><a href="{{ url_for('shipment_detail', shipment_id=shipment.id) }}">{{ shipment.route_code }}</a><span class="breadcrumb-sep">/</span>Receive{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <h2 style="font-size:1.25rem; font-weight:700; margin-bottom:0.25rem;">Receive Shipment</h2>
+        <p style="color:var(--text-muted); font-size:0.85rem;">{{ shipment.route_code }} — Record arrival and verify contents</p>
+    </div>
+    <a href="{{ url_for('shipment_detail', shipment_id=shipment.id) }}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Back to Details</a>
+</div>
+
+<div class="grid-2" id="receiveShipmentPage" data-upload-url="/api/receiving-photo/{{ shipment.id }}/upload" data-delete-url="/api/receiving-photo/{{ shipment.id }}/delete">
+    <!-- Receiving Form -->
+    <div class="card" style="border-left:3px solid var(--accent-green); margin-bottom:1.25rem;">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-clipboard-check" style="color:var(--accent-green);"></i> Receiving Log</span>
+        </div>
+        <div class="card-body">
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="photo_evidence" id="photo-evidence-input" value="">
+                <div class="form-group">
+                    <label>Received By <span class="required">*</span></label>
+                    <input type="text" name="received_by" class="form-control" required placeholder="e.g. John Doe">
+                </div>
+
+                <div class="form-group">
+                    <label>Date & Time Received</label>
+                    <input type="datetime-local" name="received_date" class="form-control" required>
+                </div>
+
+                <!-- Equipment Condition Tracking -->
+                <div style="margin-top:1.5rem; padding-top:1rem; border-top:2px solid var(--border-color);">
+                    <h4 style="font-size:0.95rem; font-weight:600; margin-bottom:0.75rem;"><i class="fas fa-clipboard-list" style="color:var(--accent-orange);"></i> Equipment Condition</h4>
+
+                    <div class="form-group">
+                        <label>Wear Level</label>
+                        <select name="wear_level" class="form-control">
+                            <option value="">— Select —</option>
+                            <option value="new">New / Like New</option>
+                            <option value="good">Good Condition</option>
+                            <option value="fair">Fair — Some Wear</option>
+                            <option value="poor">Poor — Significant Damage</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Damage Report</label>
+                        <textarea name="damage_report" class="form-control" rows="3" placeholder="Describe any damage to equipment, crates, or pallets. Include photos below if possible."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Missing Parts / Components</label>
+                        <textarea name="missing_parts" class="form-control" rows="2" placeholder="List any missing parts, components, or accessories (e.g., '2 rims missing', 'no base pads')"></textarea>
+                    </div>
+
+                    <!-- Photo Evidence Upload -->
+                    <div class="form-group">
+                        <label>Photo Evidence</label>
+                        <div style="display:flex; gap:0.5rem; align-items:center;">
+                            <input type="file" id="photo-upload" accept="image/*" capture="environment" multiple style="flex:1;">
+                            <button type="button" class="btn btn-sm btn-primary" id="uploadPhotosButton"><i class="fas fa-cloud-upload-alt"></i> Upload</button>
+                        </div>
+                        <small style="color:var(--text-muted);">Upload photos of damage, wear, or missing items. Max 5MB per photo.</small>
+
+                        <!-- Photo Preview -->
+                        <div id="photo-preview" style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;"></div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Condition Notes</label>
+                    <textarea name="condition_notes" class="form-control" rows="3" placeholder="Any damage to crates? Pallets intact?"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Discrepancies (Missing/Extra Items)</label>
+                    <textarea name="discrepancies" class="form-control" rows="3" placeholder="List any items missing or overages based on the BOL."></textarea>
+                </div>
+
+                <div style="margin-top:1.5rem; padding-bottom:0.75rem;">
+                    <button type="submit" class="btn btn-success btn-lg"><i class="fas fa-check-circle"></i> Confirm Receipt & Update Inventory</button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+
+    <!-- Expected Items Reference -->
+    <div class="card" style="border-left:3px solid var(--accent-blue);">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-list-check" style="color:var(--accent-blue);"></i> Expected Items Check-off</span>
+        </div>
+        <div class="card-body">
+            <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:1rem;">Use this to verify the truck contents against the BOL.</p>
+
+            <div style="border:1px solid var(--border-color); border-radius:var(--radius-md); overflow:hidden;">
+                <table class="mobile-cards">
+                    <thead>
+                        <tr>
+                            <th style="width:50px; text-align:center;">✓</th>
+                            <th style="width:60px; text-align:center;">Qty</th>
+                            <th>Item</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td style="text-align:center;"><input type="checkbox" style="width:18px; height:18px; accent-color:var(--accent-green);"></td>
+                            <td style="text-align:center;"><strong>{{ item.quantity }}</strong></td>
+                            <td>{{ item.item_name }} {% if item.crate_color %}<br><small style="color:var(--text-muted);">{{ item.crate_color }}</small>{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/pages/receive-shipment.js') }}"></script>
+<style>
+@media (max-width: 760px) {
+    .grid-2 { grid-template-columns: 1fr !important; }
+    #photo-upload { width: 100%; min-height: 44px; }
+    .card-body form .btn-lg { width: 100%; min-height: 48px; }
+    .mobile-cards input[type="checkbox"] { width: 24px !important; height: 24px !important; }
+}
+</style>
+{% endblock %}

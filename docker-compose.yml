@@ -1,0 +1,13 @@
+services:
+  wms:
+    build: .
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - wms-data:/app/data
+    environment:
+      SECRET_KEY: "${SECRET_KEY:?Set SECRET_KEY before starting WMS}"
+      SERPAPI_API_KEY: "${SERPAPI_API_KEY:-}"
+
+volumes:
+  wms-data:

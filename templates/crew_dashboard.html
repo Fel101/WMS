@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}My Dashboard — WMS{% endblock %}
+{% block page_title %}My Dashboard{% endblock %}
+{% block breadcrumb %}Dashboard{% endblock %}
+
+{% block content %}
+<div style="max-width: 900px; margin: 0 auto;">
+
+    <!-- Welcome Header -->
+    <div class="card" style="background: linear-gradient(135deg, var(--accent-blue), #2563eb); color: white; border: none; padding: 1.5rem; margin-bottom: 1.5rem;">
+        <h2 style="margin: 0 0 0.25rem 0; font-size: 1.4rem;">Welcome, {{ emp.first_name }}! 👋</h2>
+        <p style="margin: 0; opacity: 0.85; font-size: 0.9rem;">{{ (emp.role or 'crew')|replace('_', ' ')|title }} — Crew Member</p>
+    </div>
+
+    <!-- My Upcoming Trips -->
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <h3 style="margin: 0 0 1rem 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fas fa-suitcase-rolling" style="color: var(--accent-blue);"></i> My Upcoming Trips
+        </h3>
+        {% if upcoming_routes %}
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            {% for route in upcoming_routes %}
+            <div class="route-card" style="border-left: 4px solid var(--accent-blue); background: var(var(--bg-raised)); padding: 1rem; border-radius: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                    <strong style="font-size: 1rem;">{{ route.route_code }}</strong>
+                    <span class="badge badge-cyan" style="font-size: 0.75rem;">{{ (route.role_on_route or 'crew')|replace('_', ' ')|title }}</span>
+                </div>
+                <div style="display: flex; gap: 1.5rem; margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-muted);">
+                    <span><i class="fas fa-calendar-plus" style="width: 16px;"></i> Assigned: {{ route.assigned_date }}</span>
+                    {% if route.end_date %}
+                    <span><i class="fas fa-calendar-minus" style="width: 16px;"></i> Ends: {{ route.end_date }}</span>
+                    {% else %}
+                    <span><i class="fas fa-infinity" style="width: 16px;"></i> Ongoing</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">No upcoming trips assigned yet. Check back when your manager assigns you to a route.</p>
+        {% endif %}
+    </div>
+
+    <!-- Flight Info -->
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <h3 style="margin: 0 0 1rem 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fas fa-plane-departure" style="color: var(var(--accent-blue));"></i> Flight Info
+        </h3>
+        {% if flights %}
+        <div style="overflow-x: auto;">
+            <table style="width: 100%; font-size: 0.85rem; min-width: 500px;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--border-color);">
+                        <th style="text-align: left; padding: 0.6rem 0.75rem; color: var(--text-muted); font-weight: 500;">Type</th>
+                        <th style="text-align: left; padding: 0.6rem 0.75rem; color: var(--text-muted); font-weight: 500;">Route</th>
+                        <th style="text-align: left; padding: 0.6rem 0.75rem; color: var(--text-muted); font-weight: 500;">Airline / Flight</th>
+                        <th style="text-align: left; padding: 0.6rem 0.75rem; color: var(--text-muted); font-weight: 500;">Date & Time</th>
+                        <th style="text-align: left; padding: 0.6rem 0.75rem; color: var(--text-muted); font-weight: 500;">Confirmation #</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for flight in flights %}
+                    <tr style="border-bottom: 1px solid var(var(--border-medium));">
+                        <td style="padding: 0.6rem 0.75rem;">
+                            <span class="badge {{ 'blue' if flight.trip_type == 'outbound' else 'green' }}">
+                                {{ flight.trip_type|title }}
+                            </span>
+                        </td>
+                        <td style="padding: 0.6rem 0.75rem; font-weight: 500;">{{ flight.route_code }}</td>
+                        <td style="padding: 0.6rem 0.75rem;">{{ flight.airline or '—' }} / {{ flight.flight_number or '—' }}</td>
+                        <td style="padding: 0.6rem 0.75rem;">
+                            {{ flight.departure_date }}<br>
+                            <span style="color: var(--text-muted); font-size: 0.8rem;">{{ flight.departure_time or 'TBD' }}</span>
+                        </td>
+                        <td style="padding: 0.6rem 0.75rem; font-family: monospace; font-weight: 600;">
+                            {{ flight.booking_reference or '—' }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div style="margin-top: 1rem;">
+            <a href="{{ url_for('crew_flights') }}" class="btn btn-ghost" style="font-size: 0.85rem; padding: 0.4rem 0.75rem;">
+                <i class="fas fa-list"></i> View All Flights
+            </a>
+        </div>
+        {% else %}
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">No flights booked yet for your active routes.</p>
+        {% endif %}
+    </div>
+
+    <!-- Pending Tasks -->
+    <h3 style="margin: 1.5rem 0 1rem 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
+        <i class="fas fa-tasks" style="color: var(--accent-orange);"></i> Pending Tasks
+    </h3>
+
+    <!-- Materials to Receive -->
+    {% if pending_materials %}
+    <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid var(--accent-orange);">
+        <h4 style="margin: 0 0 0.75rem 0; font-size: 0.95rem; color: var(--accent-orange);">
+            <i class="fas fa-box-open"></i> Materials to Receive ({{ pending_materials|length }})
+        </h4>
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            {% for mat in pending_materials %}
+            <div style="background: var(var(--bg-raised)); padding: 0.85rem; border-radius: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                    <strong>BOL #{{ mat.bol_number or '—' }}</strong>
+                    <span class="badge badge-orange" style="font-size: 0.75rem;">Partial</span>
+                </div>
+                {% if mat.consignee_name %}
+                <p style="margin: 0.25rem 0; font-size: 0.85rem; color: var(--text-muted);">
+                    <i class="fas fa-map-marker-alt"></i> {{ mat.consignee_name }}
+                </p>
+                {% endif %}
+                <a href="{{ url_for('crew_receive_materials_page', shipment_id=mat.shipment_id, route_code=mat.route_code) }}"
+                   class="btn btn-warning" style="font-size: 0.8rem; padding: 0.35rem 0.75rem; margin-top: 0.5rem;">
+                    <i class="fas fa-check-circle"></i> Receive Materials
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Loads to Confirm -->
+    {% if pending_loads %}
+    <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid var(var(--accent-blue));">
+        <h4 style="margin: 0 0 0.75rem 0; font-size: 0.95rem; color: var(var(--accent-blue));">
+            <i class="fas fa-truck-loading"></i> Loads to Confirm ({{ pending_loads|length }})
+        </h4>
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            {% for load in pending_loads %}
+            <div style="background: var(var(--bg-raised)); padding: 0.85rem; border-radius: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                    <strong>BOL #{{ load.bol_number or '—' }}</strong>
+                    <span class="badge badge-blue" style="font-size: 0.75rem;">Route {{ load.route_code }}</span>
+                </div>
+                {% if load.consignee_name %}
+                <p style="margin: 0.25rem 0; font-size: 0.85rem; color: var(--text-muted);">
+                    <i class="fas fa-map-marker-alt"></i> {{ load.consignee_name }}
+                </p>
+                {% endif %}
+                {% if load.pickup_date %}
+                <p style="margin: 0.25rem 0; font-size: 0.85rem; color: var(--text-muted);">
+                    <i class="fas fa-calendar"></i> Pickup: {{ load.pickup_date }}
+                </p>
+                {% endif %}
+                <a href="{{ url_for('crew_confirm_load_page', shipment_id=load.id) }}"
+                   class="btn btn-primary" style="font-size: 0.8rem; padding: 0.35rem 0.75rem; margin-top: 0.5rem;">
+                    <i class="fas fa-signature"></i> Confirm Load
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- No pending tasks -->
+    {% if not pending_materials and not pending_loads %}
+    <div class="card" style="text-align: center; padding: 2rem;">
+        <i class="fas fa-check-circle" style="font-size: 2.5rem; color: var(--accent-green); margin-bottom: 0.75rem;"></i>
+        <h4 style="margin: 0 0 0.5rem 0; color: var(--text-secondary);">All caught up!</h4>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">No pending tasks right now.</p>
+    </div>
+    {% endif %}
+
+</div>
+
+<style>
+    .route-card:hover { background: color-mix(in srgb, var(var(--bg-raised)) 85%, white); }
+
+    @media (max-width: 768px) {
+        .card table { font-size: 0.8rem; }
+        .card table th, .card table td { padding: 0.4rem 0.5rem; }
+    }
+</style>
+{% endblock %}

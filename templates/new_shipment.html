@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Create New BOL - WMS{% endblock %}
+{% block page_title %}Create New BOL{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Home</a><span class="breadcrumb-sep">/</span><a href="{{ url_for('shipments_list') }}">Shipments</a><span class="breadcrumb-sep">/</span>New BOL{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <h2 style="font-size:1.25rem; font-weight:700; margin-bottom:0.25rem;">Create New Bill of Lading</h2>
+        <p style="color:var(--text-muted); font-size:0.85rem;">Fill in the shipment details and line items below</p>
+    </div>
+    <a href="{{ url_for('shipments_list') }}" class="btn btn-ghost"><i class="fas fa-arrow-left"></i> Back to Shipments</a>
+</div>
+
+<form method="POST" action="{{ url_for('new_shipment') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!-- Shipment Details -->
+    <div class="card animate-in" style="animation-delay: 0s; margin-bottom:1.25rem;">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-file-invoice" style="color:var(--accent-blue);"></i> Shipment Details</span>
+        </div>
+        <div class="card-body">
+            <div class="grid-3">
+                <div class="form-group">
+                    <label>BOL Number</label>
+                    <input type="text" name="bol_number" class="form-control" placeholder="e.g., P5193132">
+                </div>
+                <div class="form-group">
+                    <label>Route Code <span class="required">*</span></label>
+                    <input type="text" name="route_code" id="routeCodeInput" class="form-control" required placeholder="e.g., DEMO-01">
+                    {% if suggested_routes %}
+                    <div style="margin-top:0.4rem; padding:0.5rem 0.75rem; background:rgba(59,130,246,0.08); border-radius:6px; font-size:0.82rem;">
+                        <span style="color:var(--text-muted);">💡 Suggested from past shipments:</span>
+                        {% for sr in suggested_routes %}
+                        <a href="#" class="suggested-route" data-route-code="{{ sr.route_code }}"
+                           style="display:inline-block; margin-left:0.3rem; padding:2px 8px; background:var(--accent-blue); color:white; border-radius:4px; text-decoration:none; font-size:0.78rem;">
+                            {{ sr.route_code }} <span style="opacity:0.7;">({{ sr.cnt }})</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select name="status" class="form-control">
+                        <option value="draft">📝 Draft</option>
+                        <option value="picked_up">🚛 Picked Up</option>
+                        <option value="in_transit">🚚 In Transit</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-3">
+                <div class="form-group">
+                    <label>Pickup Date</label>
+                    <input type="date" name="pickup_date" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>Delivery Date</label>
+                    <input type="date" name="delivery_date" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>Carrier Name</label>
+                    <input type="text" name="carrier" class="form-control" placeholder="Trucking company">
+                </div>
+            </div>
+
+            <div class="grid-3">
+                <div class="form-group">
+                    <label>Trailer Number</label>
+                    <input type="text" name="trailer_number" class="form-control" placeholder="e.g., PTLZ180815">
+                </div>
+                <div class="form-group">
+                    <label>Seal Number</label>
+                    <input type="text" name="seal_number" class="form-control" placeholder="Container seal #">
+                </div>
+                <div class="form-group">
+                    <label>SS Truck Number</label>
+                    <input type="text" name="ss_truck" class="form-control" placeholder="Truck #">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shipper -->
+    <div class="card animate-in" style="animation-delay: 0.1s; margin-bottom:1.25rem;">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-warehouse" style="color:var(--accent-green);"></i> Shipper / Origin</span>
+        </div>
+        <div class="card-body">
+            <div class="form-group">
+                <label>Saved Origins</label>
+                <select id="shipper_preset" class="form-control">
+                    <option value="">Enter shipper details</option>
+                    {% for c in consignees %}
+                    <option value="{{ c.consignee_name }}|{{ c.consignee_address or '' }}|{{ c.consignee_contact or '' }}">{{ c.consignee_name }} ({{ (c.consignee_address or '')[:30] }}...)</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="grid-3">
+                <div class="form-group">
+                    <label>Origin Name <span class="required">*</span></label>
+                    <input type="text" name="shipper_name" class="form-control" required value="">
+                </div>
+                <div class="form-group">
+                    <label>Address</label>
+                    <textarea name="shipper_address" class="form-control" rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Contact</label>
+                    <input type="text" name="shipper_contact" class="form-control" value="">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Consignee -->
+    <div class="card animate-in" style="animation-delay: 0.2s; margin-bottom:1.25rem;">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-building" style="color:var(var(--accent-blue));"></i> Consignee / Destination</span>
+        </div>
+        <div class="card-body">
+            <div class="form-group">
+                <label>Saved Destinations</label>
+                <select id="consignee_preset" class="form-control">
+                    <option value="">-- Select a saved destination or type below --</option>
+                    {% for c in consignees %}
+                    <option value="{{ c.consignee_name }}" data-address="{{ c.consignee_address or '' }}" data-contact="{{ c.consignee_contact or '' }}">{{ c.consignee_name }} ({{ (c.consignee_address or '')[:30] }}...)</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="grid-3">
+                <div class="form-group">
+                    <label>Name <span class="required">*</span></label>
+                    <input type="text" name="consignee_name" class="form-control" required placeholder="e.g., I-X CENTER">
+                </div>
+                <div class="form-group">
+                    <label>Address</label>
+                    <textarea name="consignee_address" class="form-control" rows="2" placeholder="Full address"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Contact</label>
+                    <input type="text" name="consignee_contact" class="form-control" placeholder="Name (phone)">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Line Items -->
+    <div class="card animate-in" style="animation-delay: 0.3s; margin-bottom:1.25rem;">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-list-check" style="color:var(var(--accent-blue));"></i> Line Items</span>
+            <button type="button" id="addItemButton" class="btn btn-success btn-sm"><i class="fas fa-plus"></i> Add Item</button>
+        </div>
+        <div class="card-body-np">
+            <div class="table-wrapper">
+                <table class="mobile-cards" id="itemsTable">
+                    <thead>
+                        <tr>
+                            <th style="width:40px;">#</th>
+                            <th style="width:220px;">Item (SKU)</th>
+                            <th style="width:110px;">Quantity <span class="required">*</span></th>
+                            <th style="width:130px;">Unit Wt (lbs)</th>
+                            <th style="width:140px;">Line Total</th>
+                            <th style="width:50px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemsBody">
+                        <!-- Rows will be added dynamically -->
+                    </tbody>
+                </table>
+            </div>
+            <div style="padding:1rem 1.25rem; border-top:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center;">
+                <span style="color:var(--text-muted); font-size:0.85rem;">Total Weight:</span>
+                <strong style="color:var(--accent-blue); font-size:1.15rem;"><span id="grandTotal">0</span> lbs</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notes -->
+    <div class="card animate-in" style="animation-delay: 0.4s; margin-bottom:1.25rem;">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-sticky-note" style="color:var(--accent-amber);"></i> Special Instructions</span>
+        </div>
+        <div class="card-body">
+            <div class="form-group">
+                <label>Notes</label>
+                <textarea name="notes" class="form-control" rows="3" placeholder="e.g., SECURE LOAD WITH A STRAP (SEE DIAGRAM)"></textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- Submit -->
+    <div class="form-submit-bar" style="display:flex; gap:0.75rem; justify-content:flex-end;">
+        <a href="{{ url_for('shipments_list') }}" class="btn btn-ghost btn-lg"><i class="fas fa-times"></i> Cancel</a>
+        <button type="submit" class="btn btn-success btn-lg"><i class="fas fa-check"></i> Create BOL</button>
+    </div>
+
+<select id="inventoryOptions" hidden aria-hidden="true">
+    <option value="">-- Select Item --</option>
+    {% for item in inventory %}
+    <option value="{{ item.sku }}" data-name="{{ item.name }}" data-weight="{{ item.unit_weight_lbs or 0 }}" data-crate="{{ item.crate_color or '' }}">{{ item.name }} ({{ item.sku }})</option>
+    {% endfor %}
+</select>
+<script src="{{ url_for('static', filename='js/pages/new-shipment.js') }}"></script>
+{% endblock %}

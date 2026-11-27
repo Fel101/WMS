@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Flight Quotes - WMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('route_assignments') }}" class="text-muted"><i class="fas fa-arrow-left"></i> Routes</a>
+        <h1><i class="fas fa-plane"></i> Flight Quotes</h1>
+    </div>
+</div>
+
+<div class="card">
+    {% if quotes %}
+    <div style="overflow-x: auto;">
+        <table class="data-table" style="min-width: 760px;">
+            <thead>
+                <tr>
+                    <th>Airline</th>
+                    <th>Flight</th>
+                    <th>Route</th>
+                    <th>Date</th>
+                    <th>Stops</th>
+                    <th>Price</th>
+                    <th>Book</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for quote in quotes %}
+                <tr>
+                    <td>{{ quote.airline or '-' }}</td>
+                    <td>{{ quote.flight_number or '-' }}</td>
+                    <td>{{ quote.departure_airport or '?' }} to {{ quote.arrival_airport or '?' }}</td>
+                    <td>{{ quote.departure_date or '-' }}</td>
+                    <td>{{ quote.stops if quote.stops is not none else '-' }}</td>
+                    <td>${{ "%.2f"|format(quote.cost) if quote.cost is not none else '-' }}</td>
+                    <td>
+                        {% if quote.status != 'booked' %}
+                        <form class="quote-booking-form" data-quote-id="{{ quote.id }}" style="display: flex; gap: 0.5rem; align-items: center;">
+                            <select name="employee_id" required aria-label="Employee">
+                                <option value="">Employee</option>
+                                {% for employee in employees %}
+                                <option value="{{ employee.id }}">{{ employee.first_name }} {{ employee.last_name }}</option>
+                                {% endfor %}
+                            </select>
+                            <select name="route_code" required aria-label="Route">
+                                <option value="">Route</option>
+                                {% for route in routes %}
+                                <option value="{{ route }}">{{ route }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="hidden" name="trip_type" value="outbound">
+                            <button type="submit" class="btn btn-sm btn-primary" title="Book quote"><i class="fas fa-check"></i></button>
+                        </form>
+                        {% else %}
+                        <span class="badge badge-success">Booked</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><p>No quotes were saved for this search.</p></div>
+    {% endif %}
+</div>
+
+<script src="{{ url_for('static', filename='js/pages/flight-quotes.js') }}"></script>
+{% endblock %}

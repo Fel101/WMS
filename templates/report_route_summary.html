@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Route Summary — {{ code }} - WMS{% endblock %}
+{% block page_title %}<i class="fas fa-route"></i> Route Summary: {{ code }}{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Dashboard</a> / <a href="{{ url_for('report_travel') }}">Travel Costs</a> / <span>{{ code }}</span>{% endblock %}
+
+{% block content %}
+<!-- Action Bar -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem;">
+    <div></div>
+    <div style="display: flex; gap: 0.5rem;">
+        <a href="{{ url_for('travel_summary', route_code=code) }}" class="btn btn-outline" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+            <i class="fas fa-plane-departure"></i> Travel View
+        </a>
+        <a href="{{ url_for('route_assignments') }}" class="btn btn-outline" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+            <i class="fas fa-users"></i> Route Assignments
+        </a>
+    </div>
+</div>
+
+<!-- Route Info Card -->
+{% if shipment %}
+<div class="card animate-in" style="margin-bottom: 1.5rem; border-left: 3px solid var(var(--accent-blue));">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-info-circle" style="color:var(var(--accent-blue));"></i> Route Details</span>
+    </div>
+    <div class="card-body-np" style="display: flex; gap: 2rem; font-size: 0.9rem; flex-wrap: wrap;">
+        {% if shipment.bol_number %}<span><strong>BOL:</strong> {{ shipment.bol_number }}</span>{% endif %}
+        <span><strong>Status:</strong> <span class="badge badge-{{ {'draft':'amber','picked_up':'blue','in_transit':'purple','received':'green','delivered':'green'}[shipment.status] or 'blue' }}">{{ shipment.status|title }}</span></span>
+        {% if shipment.consignee_name %}<span><strong>To:</strong> {{ shipment.consignee_name }}</span>{% endif %}
+        {% if shipment.pickup_date %}<span><strong>Pickup:</strong> {{ shipment.pickup_date }}</span>{% endif %}
+        {% if shipment.delivery_date %}<span><strong>Delivery:</strong> {{ shipment.delivery_date }}</span>{% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Travel Cost Summary -->
+<div class="card animate-in" style="margin-bottom: 1.5rem; border-left: 3px solid var(var(--accent-blue));">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-dollar-sign" style="color:var(var(--accent-blue));"></i> Travel Cost Summary</span>
+    </div>
+    <div class="card-body-np">
+        {% if travel_summary and (travel_summary.total_bookings or 0) > 0 %}
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem;">
+            <div>
+                <div style="font-size: 0.85rem; color: var(--text-muted);">Total Bookings</div>
+                <div style="font-size: 1.5rem; font-weight: 700;">{{ travel_summary.total_bookings }}</div>
+            </div>
+            <div>
+                <div style="font-size: 0.85rem; color: var(--text-muted);">Employees</div>
+                <div style="font-size: 1.5rem; font-weight: 700;">{{ travel_summary.emp_count }}</div>
+            </div>
+            <div>
+                <div style="font-size: 0.85rem; color: var(--text-muted);">Total Cost</div>
+                <div style="font-size: 1.5rem; font-weight: 700;">${"{:,.2f}"|format(travel_summary.total_cost)}</div>
+            </div>
+            <div>
+                <div style="font-size: 0.85rem; color: var(--text-muted);">Booked</div>
+                <div style="font-size: 1.5rem; font-weight: 700; color:var(--accent-green);">${"{:,.2f}"|format(travel_summary.booked_cost)}</div>
+            </div>
+            <div>
+                <div style="font-size: 0.85rem; color: var(--text-muted);">Quoted</div>
+                <div style="font-size: 1.5rem; font-weight: 700; color:var(--accent-amber);">${"{:,.2f}"|format(travel_summary.quoted_cost)}</div>
+            </div>
+        </div>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No travel bookings for this route yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Budget Alert -->
+{% if budget_alert and budget_alert.budget_threshold > 0 %}
+<div class="alert" style="{% if travel_summary and travel_summary.total_cost > budget_alert.budget_threshold %}border-left: 3px solid var(--accent-red); background: rgba(239,68,68,0.05);{% else %}border-left: 3px solid var(--accent-green); background: rgba(34,197,94,0.05);{% endif %} margin-bottom: 1.5rem;">
+    <i class="fas" style="{% if travel_summary and travel_summary.total_cost > budget_alert.budget_threshold %}fa-circle-exclamation; color:var(--accent-red){% else %}fa-check-circle; color:var(--accent-green){% endif %};"></i>
+    {% set threshold = budget_alert.budget_threshold %}
+    {% if travel_summary and travel_summary.total_cost > threshold %}
+    <div><strong>Budget Alert:</strong> ${"{:,.2f}"|format(threshold)} threshold — <span style="color:var(--accent-red);">OVER by ${"{:,.2f}"|format(travel_summary.total_cost - threshold)}</span></div>
+    {% else %}
+    {% set remaining = threshold - (travel_summary.total_cost if travel_summary and travel_summary.total_cost else 0) %}
+    <div><strong>Budget Alert:</strong> ${"{:,.2f}"|format(threshold)} threshold — Under budget (${"{:,.2f}"|format(remaining)} remaining)</div>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Employee Assignments -->
+<div class="card animate-in" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-users" style="color:var(var(--accent-blue));"></i> Crew Assigned ({{ assignments|length }})</span>
+    </div>
+    <div class="card-body-np">
+        {% if assignments %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Role on Route</th>
+                    <th>Employee Role</th>
+                    <th>Dates</th>
+                    <th>Account</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in assignments %}
+                <tr>
+                    <td><a href="{{ url_for('employee_account', emp_id=a.employee_id) }}" style="color:var(var(--accent-blue));">{{ a.first_name }} {{ a.last_name }}</a></td>
+                    <td>{{ a.role_on_route|title if a.role_on_route else '&mdash;' }}</td>
+                    <td>{{ a.emp_role|title }}</td>
+                    <td>{{ a.assigned_date }}{% if a.end_date %} &rarr; {{ a.end_date }}{% endif %}</td>
+                    <td>{% if a.username %}<span class="badge badge-green">{{ a.username }}</span>{% else %}<span class="badge badge-amber">No account</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No crew assigned to this route yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Travel Bookings -->
+<div class="card animate-in" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-plane-departure" style="color:var(--accent-blue);"></i> Flight Bookings</span>
+    </div>
+    <div class="card-body-np">
+        {% if bookings %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>Employee</th>
+                    <th>Trip Type</th>
+                    <th>Airline / Flight #</th>
+                    <th>Route</th>
+                    <th>Date/Time</th>
+                    <th>Status</th>
+                    <th>Cost</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in bookings %}
+                <tr>
+                    <td>{{ b.first_name }} {{ b.last_name }}</td>
+                    <td>{{ b.trip_type|title }}</td>
+                    <td>{{ b.airline or '&mdash;' }} / {{ b.flight_number or '&mdash;' }}</td>
+                    <td>{{ b.departure_airport or '&mdash;' }} &rarr; {{ b.arrival_airport or '&mdash;' }}</td>
+                    <td>{{ b.departure_date if b.departure_date else '&mdash;' }}<br><small style="color:var(--text-muted);">{{ b.departure_time or '' }}</small></td>
+                    <td><span class="badge badge-{{ {'booked':'green','quoted':'amber','cancelled':'red','no-fly':'gray'}[b.status] or 'blue' }}">{{ b.status|title }}</span></td>
+                    {% if b.cost %}
+                    <td>${"{:,.2f}"|format(b.cost)}</td>
+                    {% else %}
+                    <td>&mdash;</td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No flight bookings for this route yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Shipments -->
+<div class="card animate-in">
+    <div class="card-header">
+        <span class="card-title"><i class="fas fa-truck-fast" style="color:var(--accent-green);"></i> Shipments ({{ shipments|length }})</span>
+    </div>
+    <div class="card-body-np">
+        {% if shipments %}
+        <table class="mobile-cards">
+            <thead>
+                <tr>
+                    <th>BOL #</th>
+                    <th>Status</th>
+                    <th>To</th>
+                    <th>Pickup</th>
+                    <th>Delivery</th>
+                    <th>Weight (lbs)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in shipments %}
+                <tr>
+                    <td><a href="{{ url_for('shipment_detail', shipment_id=s.id) }}" style="color:var(var(--accent-blue));">{{ s.bol_number }}</a></td>
+                    <td><span class="badge badge-{{ {'draft':'amber','picked_up':'blue','in_transit':'purple','received':'green','delivered':'green'}[s.status] or 'blue' }}">{{ s.status|title }}</span></td>
+                    <td>{{ s.consignee_name or '&mdash;' }}</td>
+                    <td>{{ s.pickup_date if s.pickup_date else '&mdash;' }}</td>
+                    <td>{{ s.delivery_date if s.delivery_date else '&mdash;' }}</td>
+                    <td>{{ "%.0f"|format(s.total_weight_lbs) }} lbs</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="padding:1rem;color:var(--text-muted);">No shipments for this route yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

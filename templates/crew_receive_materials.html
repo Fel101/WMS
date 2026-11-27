@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Receive Materials — WMS{% endblock %}
+{% block page_title %}Receive Materials{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('crew_dashboard') }}">Dashboard</a>/Materials{% endblock %}
+
+{% block content %}
+<div style="max-width: 700px; margin: 0 auto;">
+
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <h3 style="margin: 0 0 0.25rem 0; font-size: 1.1rem;">
+            <i class="fas fa-box-open" style="color: var(--accent-orange);"></i> Receive Materials
+        </h3>
+        {% if shipment %}
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.25rem;">
+            BOL #{{ shipment.bol_number }} — Route {{ shipment.route_code }}
+            {% if shipment.consignee_name %}
+            | Destination: <strong>{{ shipment.consignee_name }}</strong>
+            {% endif %}
+        </p>
+
+        <form method="POST" action="{{ url_for('crew_receive_materials') }}" id="receiveForm" data-confirm="Confirm these quantities?">
+            <input type="hidden" name="shipment_id" value="{{ shipment.id }}">
+            <input type="hidden" name="route_code" value="{{ route_code or shipment.route_code }}">
+
+            <div class="form-group" style="margin-bottom:1rem;">
+                <label for="receipt-scan-input"><i class="fas fa-barcode"></i> Scan or Search Item</label>
+                <input type="text" id="receipt-scan-input" class="form-control" inputmode="search" autocomplete="off"
+                       placeholder="Scan SKU/barcode or type item name">
+            </div>
+
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1rem;">
+                <button type="button" class="btn btn-sm btn-primary" id="markAllReceivedButton"><i class="fas fa-check-double"></i> Mark All Received</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="clearReceiptQuantitiesButton"><i class="fas fa-eraser"></i> Clear Quantities</button>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.9rem;">Items to Receive</label>
+
+                {% for item in items %}
+                <div class="material-item" data-sku="{{ item.sku or '' }}" data-name="{{ item.item_name }}" style="background: var(var(--bg-raised)); padding: 0.85rem; border-radius: 8px; margin-bottom: 0.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                        <div>
+                            <strong>{{ item.item_name }}</strong>
+                            {% if item.sku %}
+                            <span style="color: var(--text-muted); font-size: 0.8rem; margin-left: 0.5rem;">SKU: {{ item.sku }}</span>
+                            {% endif %}
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <label style="font-size: 0.85rem; color: var(--text-muted);">Expected:</label>
+                            <strong>{{ item.quantity }}</strong>
+                        </div>
+                    </div>
+                    <div class="qty-row" style="display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem;">
+                        <label style="font-size: 0.85rem; color: var(--text-muted);">Received:</label>
+                        <button type="button" class="btn btn-sm btn-ghost qty-step" data-qty-step="-1" aria-label="Decrease quantity"><i class="fas fa-minus"></i></button>
+                        <input type="number"
+                               name="qty_{{ item.id }}"
+                               value="{{ item.quantity }}"
+                               min="0"
+                               max="{{ item.quantity * 2 }}"
+                               data-expected="{{ item.quantity }}"
+                               class="form-control"
+                               style="width: 100px; padding: 0.4rem 0.5rem; font-size: 0.9rem;">
+                        <button type="button" class="btn btn-sm btn-ghost qty-step" data-qty-step="1" aria-label="Increase quantity"><i class="fas fa-plus"></i></button>
+                        <span style="font-size: 0.85rem; color: var(--text-muted);">of {{ item.quantity }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+                <label for="condition_notes">Condition Notes</label>
+                <textarea name="condition_notes" id="condition_notes" class="form-control" rows="3"
+                    placeholder="Note any damage, discrepancies, or condition issues..."></textarea>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem;">
+                <a href="{{ url_for('crew_dashboard') }}" class="btn btn-ghost">Cancel</a>
+                <button type="submit" class="btn btn-warning">
+                    <i class="fas fa-check-circle"></i> Confirm Receipt
+                </button>
+            </div>
+        </form>
+    </div>
+
+    {% else %}
+    <div style="text-align: center; padding: 2rem;">
+        <i class="fas fa-exclamation-triangle" style="font-size: 2.5rem; color: var(--accent-orange); margin-bottom: 0.75rem;"></i>
+        <h4 style="margin: 0 0 0.5rem 0;">Shipment not found</h4>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">The shipment you're looking for doesn't exist or has been removed.</p>
+        <a href="{{ url_for('crew_dashboard') }}" class="btn btn-primary">Back to Dashboard</a>
+    </div>
+    {% endif %}
+
+</div>
+<script src="{{ url_for('static', filename='js/pages/crew-receive-materials.js') }}"></script>
+<style>
+@media (max-width: 680px) {
+    div[style*="max-width: 700px"] { max-width: none !important; margin: 0 !important; }
+    .material-item { padding: 1rem !important; }
+    .material-item > div:first-child,
+    .qty-row { align-items: stretch !important; flex-direction: column; }
+    .qty-row input[type="number"] { width: 100% !important; min-height: 48px; text-align: center; font-size: 1.05rem !important; }
+    .qty-step { min-height: 44px; }
+    #receiveForm > div:last-child { position: sticky; bottom: 0; background: var(--bg-card); padding: 0.75rem 0; }
+    #receiveForm > div:last-child .btn { flex: 1; min-height: 48px; justify-content: center; }
+}
+</style>
+{% endblock %}

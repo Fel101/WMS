@@ -1,0 +1,354 @@
+{% extends "base.html" %}
+{% block title %}Developer Portal - WMS{% endblock %}
+{% block page_title %}Developer Portal{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Home</a><span class="breadcrumb-sep">/</span>Developer Portal{% endblock %}
+
+{% block content %}
+<!-- Tabs -->
+<div class="filter-bar" style="margin-bottom:1.5rem;">
+    <button class="filter-btn active" data-portal-tab="overview"><i class="fas fa-chart-line"></i> Overview</button>
+    <button class="filter-btn" data-portal-tab="docs"><i class="fas fa-book"></i> Documentation</button>
+    <button class="filter-btn" data-portal-tab="api"><i class="fas fa-code"></i> API Endpoints</button>
+    <button class="filter-btn" data-portal-tab="audit" data-load="audit"><i class="fas fa-list-check"></i> Audit Logs</button>
+    <button class="filter-btn" data-portal-tab="scans" data-load="scans"><i class="fas fa-barcode"></i> Scanner Activity</button>
+    <button class="filter-btn" data-portal-tab="backups" data-load="backups"><i class="fas fa-rotate-left"></i> Backups</button>
+</div>
+
+<!-- Overview Tab -->
+<div id="tab-overview" class="tab-content">
+    <div class="stats-row" style="margin-bottom:2rem;">
+        <div class="stat-card blue animate-in">
+            <div class="stat-card-top">
+                <div class="stat-icon"><i class="fas fa-boxes-stacked"></i></div>
+            </div>
+            <div class="stat-value">{{ total_items }}</div>
+            <div class="stat-label">Total SKUs</div>
+        </div>
+        <div class="stat-card green animate-in">
+            <div class="stat-card-top">
+                <div class="stat-icon"><i class="fas fa-truck-fast"></i></div>
+            </div>
+            <div class="stat-value">{{ total_shipments }}</div>
+            <div class="stat-label">Total Shipments</div>
+        </div>
+        <div class="stat-card purple animate-in">
+            <div class="stat-card-top">
+                <div class="stat-icon"><i class="fas fa-box-open"></i></div>
+            </div>
+            <div class="stat-value">{{ active_shipments }}</div>
+            <div class="stat-label">Active Shipments</div>
+        </div>
+        <div class="stat-card cyan animate-in">
+            <div class="stat-card-top">
+                <div class="stat-icon"><i class="fas fa-hard-drive"></i></div>
+            </div>
+            <div class="stat-value">{{ "%.2f"|format(db_size) }} MB</div>
+            <div class="stat-label">DB Size</div>
+        </div>
+        <div class="stat-card {% if backup_status.ok %}green{% else %}red{% endif %} animate-in">
+            <div class="stat-card-top">
+                <div class="stat-icon"><i class="fas fa-database"></i></div>
+            </div>
+            <div class="stat-value">{% if backup_status.age_hours is not none %}{{ "%.0f"|format(backup_status.age_hours) }}h{% else %}--{% endif %}</div>
+            <div class="stat-label">Backup Age</div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <!-- System Health -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-heartbeat" style="color:var(--accent-green);"></i> System Health</span>
+            </div>
+            <div class="card-body">
+                <table class="mobile-cards">
+                    <tbody>
+                        <tr>
+                            <td style="color:var(--text-muted); width:150px;">Status</td>
+                            <td><span class="badge badge-green"><i class="fas fa-check-circle"></i> Operational</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--text-muted);">Database</td>
+                            <td><span class="badge badge-green"><i class="fas fa-check-circle"></i> Connected</span></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--text-muted);">Last Updated</td>
+                            <td><strong>{{ current_time }}</strong></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--text-muted);">Python Version</td>
+                            <td><code>3.13+</code></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--text-muted);">Framework</td>
+                            <td><code>Flask 3.x</code></td>
+                        </tr>
+                        <tr>
+                            <td style="color:var(--text-muted);">Backup Monitor</td>
+                            <td>
+                                <span class="badge {% if backup_status.ok %}badge-green{% else %}badge-red{% endif %}">
+                                    <i class="fas {% if backup_status.ok %}fa-check-circle{% else %}fa-triangle-exclamation{% endif %}"></i>
+                                    {{ backup_status.message }}
+                                </span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-clock-rotate-left" style="color:var(--accent-amber);"></i> Recent Transactions</span>
+            </div>
+            <div class="card-body-np">
+                <table class="mobile-cards">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Item</th>
+                            <th style="text-align:center;">Qty</th>
+                            <th>Type</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for txn in recent_txns %}
+                        <tr>
+                            <td style="font-size:0.8rem; color:var(--text-muted);">{{ txn.created_at[:16] }}</td>
+                            <td><strong>{{ txn.item_name[:25] }}{% if txn.item_name|length > 25 %}...{% endif %}</strong></td>
+                            <td style="text-align:center;"><span class="badge {% if txn.quantity_change > 0 %}badge-green{% else %}badge-amber{% endif %}">{{ txn.quantity_change }}</span></td>
+                            <td><span class="badge badge-blue">{{ txn.transaction_type }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Documentation Tab -->
+<div id="tab-docs" class="tab-content" style="display:none;">
+    <div class="filter-bar">
+        <button class="filter-btn active" data-portal-doc="readme">README</button>
+        <button class="filter-btn" data-portal-doc="usage">Usage Guide</button>
+    </div>
+
+    <div id="doc-readme" class="doc-content">
+        <div class="card">
+            <div class="card-body" style="background:var(--bg-primary);">
+                <div id="readme-content">{{ readme | safe }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="doc-usage" class="doc-content" style="display:none;">
+        <div class="card">
+            <div class="card-body" style="background:var(--bg-primary);">
+                <div id="usage-content">{{ usage_guide | safe }}</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- API Tab -->
+<div id="tab-api" class="tab-content" style="display:none;">
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-plug" style="color:var(--accent-blue);"></i> Available Endpoints</span>
+        </div>
+        <div class="card-body-np">
+            <table class="mobile-cards">
+                <thead>
+                    <tr>
+                        <th>Method</th>
+                        <th>Endpoint</th>
+                        <th>Description</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="badge badge-green">GET</span></td>
+                        <td><code>/api/inventory</code></td>
+                        <td>Get full inventory with available stock calculations</td>
+                        <td><span class="badge badge-green">Active</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge badge-green">GET</span></td>
+                        <td><code>/api/transactions</code></td>
+                        <td>Get recent inventory transaction history</td>
+                        <td><span class="badge badge-green">Active</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge badge-blue">POST</span></td>
+                        <td><code>/update-stock/&lt;id&gt;</code></td>
+                        <td>Manually adjust stock quantity</td>
+                        <td><span class="badge badge-green">Active</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="badge badge-blue">POST</span></td>
+                        <td><code>/shipment/&lt;id&gt;/status</code></td>
+                        <td>Update shipment status (triggers inventory changes)</td>
+                        <td><span class="badge badge-green">Active</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <!-- Inventory Example -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-code" style="color:var(var(--accent-blue));"></i> Inventory Response Example</span>
+            </div>
+            <div class="card-body" style="background:#0a0e1a; font-family:'JetBrains Mono', monospace; font-size:0.8rem; color:#e2e8f0; overflow-x:auto;">
+<pre>{
+  "id": 1,
+  "sku": "DEMO-PALLET",
+  "name": "Boxed Parts Pallet",
+  "category": "pallet",
+  "quantity_in_stock": 50,
+  "quantity_shipped_out": 12,
+  "available": 38,
+  "unit_weight_lbs": 120.0
+}</pre>
+            </div>
+        </div>
+
+        <!-- Transactions Example -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title"><i class="fas fa-code" style="color:var(var(--accent-blue));"></i> Transactions Response Example</span>
+            </div>
+            <div class="card-body" style="background:#0a0e1a; font-family:'JetBrains Mono', monospace; font-size:0.8rem; color:#e2e8f0; overflow-x:auto;">
+<pre>{
+  "id": 1,
+  "item_name": "Boxed Parts Pallet",
+  "quantity_change": -12,
+  "transaction_type": "shipment_out",
+  "created_at": "2026-04-21T14:30:00"
+}</pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Audit Logs Tab -->
+<div id="tab-audit" class="tab-content" style="display:none;">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-list-check" style="color:var(--accent-blue);"></i> Audit Logs</span>
+            <button class="action-btn primary" data-portal-action="load-audit"><i class="fas fa-refresh"></i> Refresh</button>
+        </div>
+        <div class="card-body">
+            <div class="grid-2" style="margin-bottom:1rem;">
+                <div class="form-group">
+                    <label>Actor</label>
+                    <input type="text" id="audit-actor" class="form-control" placeholder="admin, manager, user:1">
+                </div>
+                <div class="form-group">
+                    <label>Action</label>
+                    <input type="text" id="audit-action" class="form-control" placeholder="shipment.status_update">
+                </div>
+                <div class="form-group">
+                    <label>Entity Type</label>
+                    <input type="text" id="audit-entity-type" class="form-control" placeholder="shipment, inventory, backup">
+                </div>
+                <div class="form-group">
+                    <label>Limit</label>
+                    <input type="number" id="audit-limit" class="form-control" min="1" max="500" value="100">
+                </div>
+                <div class="form-group">
+                    <label>From</label>
+                    <input type="date" id="audit-date-from" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>To</label>
+                    <input type="date" id="audit-date-to" class="form-control">
+                </div>
+            </div>
+            <div style="display:flex; gap:0.5rem; margin-bottom:1rem; flex-wrap:wrap;">
+                <button class="action-btn primary" data-portal-action="load-audit"><i class="fas fa-filter"></i> Apply Filters</button>
+                <button class="action-btn" data-portal-action="clear-audit"><i class="fas fa-eraser"></i> Clear</button>
+            </div>
+            <div id="audit-status" style="margin-bottom:1rem;"></div>
+            <div class="card-body-np">
+                <table class="mobile-cards">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Actor</th>
+                            <th>Action</th>
+                            <th>Entity</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="audit-log-list">
+                        <tr><td colspan="5" style="color:var(--text-muted);">Open this tab to load audit logs.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scanner Activity Tab -->
+<div id="tab-scans" class="tab-content" style="display:none;">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-barcode" style="color:var(--accent-blue);"></i> Scanner Activity</span>
+            <button class="action-btn primary" data-portal-action="load-scans"><i class="fas fa-refresh"></i> Refresh</button>
+        </div>
+        <div class="card-body">
+            <div class="grid-2" style="margin-bottom:1rem;">
+                <div class="form-group"><label>Actor</label><input id="scan-actor" class="form-control" placeholder="admin, manager"></div>
+                <div class="form-group"><label>Result Type</label><select id="scan-result-type"><option value="">All results</option><option value="bol_matched">BOL matched</option><option value="sku_matched">SKU matched</option><option value="partial_sku_match">Partial SKU</option><option value="scan_value_received">Unrecognized</option></select></div>
+                <div class="form-group"><label>From</label><input id="scan-date-from" type="date" class="form-control"></div>
+                <div class="form-group"><label>To</label><input id="scan-date-to" type="date" class="form-control"></div>
+            </div>
+            <div style="display:flex; gap:0.5rem; margin-bottom:1rem;"><button class="action-btn primary" data-portal-action="load-scans"><i class="fas fa-filter"></i> Apply</button><button class="action-btn" data-portal-action="clear-scans"><i class="fas fa-eraser"></i> Clear</button></div>
+            <div id="scan-status" style="margin-bottom:1rem;"></div>
+            <div class="card-body-np"><table class="mobile-cards"><thead><tr><th>Time</th><th>Actor</th><th>Scan</th><th>Result</th><th>Link</th></tr></thead><tbody id="scan-activity-list"><tr><td colspan="5" style="color:var(--text-muted);">Open this tab to load scanner activity.</td></tr></tbody></table></div>
+        </div>
+    </div>
+</div>
+
+<!-- Backups Tab -->
+<div id="tab-backups" class="tab-content" style="display:none;">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fas fa-shield-alt" style="color:var(--accent-green);"></i> Safe Backup Restore</span>
+            <button class="action-btn primary" data-portal-action="load-backups"><i class="fas fa-refresh"></i> Refresh</button>
+        </div>
+        <div class="card-body">
+            <div style="color:var(--text-muted); margin-bottom:1rem;">
+                Restores are validated in a temporary database first. If validation passes, WMS creates a pre-restore safety copy of the current database before replacing it.
+            </div>
+            <div id="backup-status" style="margin-bottom:1rem;"></div>
+            <div id="backup-activity" style="margin-bottom:1rem;"></div>
+            <div class="card-body-np">
+                <table class="mobile-cards">
+                    <thead>
+                        <tr>
+                            <th>Backup</th>
+                            <th>Modified</th>
+                            <th>Size</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="backup-list">
+                        <tr><td colspan="4" style="color:var(--text-muted);">Open this tab to load backups.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/pages/developer-portal.js') }}"></script>
+
+{% endblock %}

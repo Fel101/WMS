@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ emp.first_name }} — WMS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('employees_list') }}" style="color: var(var(--accent-blue)); text-decoration: none; font-size: 0.9rem;">
+            <i class="fas fa-arrow-left"></i> Back to Employees
+        </a>
+        <h1><i class="fas fa-user-edit"></i> Edit {{ emp.first_name }} {{ emp.last_name }}</h1>
+    </div>
+</div>
+
+<div style="max-width: 700px;">
+    <!-- Employee Info -->
+    <form method="POST" class="card" style="margin-bottom: 1.5rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h3 style="margin-top: 0; margin-bottom: 1rem;"><i class="fas fa-id-card"></i> Employee Info</h3>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+                <label for="first_name">First Name *</label>
+                <input type="text" id="first_name" name="first_name" required value="{{ emp.first_name }}" autofocus>
+            </div>
+            <div class="form-group">
+                <label for="last_name">Last Name *</label>
+                <input type="text" id="last_name" name="last_name" required value="{{ emp.last_name }}">
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div class="form-group">
+                <label for="phone">Phone</label>
+                <input type="tel" id="phone" name="phone" value="{{ emp.phone or '' }}" placeholder="(202) 555-0123">
+            </div>
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" value="{{ emp.email or '' }}" placeholder="name@example.com">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="role">Role on Crew *</label>
+            <select id="role" name="role" required>
+                <option value="crew_lead" {% if emp.role == 'crew_lead' %}selected{% endif %}>Crew Lead</option>
+                <option value="driver" {% if emp.role == 'driver' %}selected{% endif %}>Driver</option>
+                <option value="crew" {% if emp.role == 'crew' %}selected{% endif %}>Crew</option>
+                <option value="general" {% if emp.role == 'general' %}selected{% endif %}>General</option>
+            </select>
+        </div>
+
+        <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Changes</button>
+            <a href="{{ url_for('employees_list') }}" class="btn btn-ghost">Cancel</a>
+        </div>
+    </form>
+
+    <!-- Account Settings -->
+    {% if account %}
+    <form method="POST" class="card">
+        <h3 style="margin-top: 0; margin-bottom: 1rem;"><i class="fas fa-key"></i> Worker Account</h3>
+
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" value="{{ account.username }}" readonly style="background: var(var(--bg-raised)); color: var(--text-muted); cursor: not-allowed;">
+            <small class="text-muted">Username is auto-generated from the employee's name and cannot be changed.</small>
+        </div>
+
+        <div class="form-group">
+            <label for="password">Reset Password</label>
+            <input type="password" id="password" name="password" placeholder="Leave blank to keep current password">
+            <small class="text-muted">Enter a new password only if you want to change it.</small>
+        </div>
+
+        <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+            <button type="submit" class="btn btn-secondary"><i class="fas fa-key"></i> Update Account</button>
+        </div>
+    </form>
+    {% else %}
+    <div class="card" style="border-left: 3px solid var(--accent-yellow);">
+        <p><i class="fas fa-exclamation-triangle"></i> No worker account exists for this employee. It will be created when you save changes.</p>
+    </div>
+    {% endif %}
+
+    <!-- Status -->
+    <div style="margin-top: 1rem;">
+        <form method="POST" action="{{ url_for('toggle_employee_status', emp_id=emp.id) }}" data-confirm="{{ 'Deactivate' if emp.status == 'active' else 'Activate' }} {{ emp.first_name }}?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if emp.status == 'active' %}
+            <button type="submit" class="btn btn-warning"><i class="fas fa-ban"></i> Deactivate Employee</button>
+            {% else %}
+            <button type="submit" class="btn btn-success"><i class="fas fa-check-circle"></i> Reactivate Employee</button>
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- Created At -->
+    <p style="margin-top: 1.5rem; font-size: 0.85rem; color: var(--text-muted);">
+        <i class="fas fa-clock"></i> Account created: {{ emp.created_at or 'Unknown' }}
+    </p>
+</div>
+{% endblock %}

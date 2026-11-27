@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Shipments - WMS{% endblock %}
+{% block page_title %}Shipments{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('index') }}">Home</a><span class="breadcrumb-sep">/</span>Shipments{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <div>
+        <h2 style="font-size:1.25rem; font-weight:700; margin-bottom:0.25rem;">All Shipments</h2>
+        <p style="color:var(--text-muted); font-size:0.85rem;">Manage and track all BOLs and shipments</p>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        <a href="{{ url_for('new_shipment') }}" class="btn btn-success"><i class="fas fa-plus"></i> Create New BOL</a>
+        <a href="{{ url_for('bulk_shipment') }}" class="btn btn-warning"><i class="fas fa-truck-loading"></i> Bulk Splitter</a>
+    </div>
+</div>
+
+<!-- Status Filters -->
+<div class="filter-bar">
+    <a href="{{ url_for('shipments_list', status='') }}" class="filter-btn {% if not current_status %}active{% endif %}">
+        <i class="fas fa-layer-group"></i> All ({{ shipments|length }})
+    </a>
+    {% for st in ['draft','picked_up','in_transit','received','delivered','returned','cancelled'] %}
+        {% set count = shipments | selectattr('status','equalto',st) | list | length %}
+        {% if count > 0 %}
+        <a href="{{ url_for('shipments_list', status=st) }}" class="filter-btn {% if current_status == st %}active{% endif %}">
+            <span class="status-dot {{ {'draft':'amber','picked_up':'blue','in_transit':'purple','received':'green','delivered':'green','returned':'red','cancelled':'red'}[st] }}"></span>
+            {{ st|replace('_',' ')|title }} ({{ count }})
+        </a>
+        {% endif %}
+    {% endfor %}
+</div>
+
+<div class="card">
+    <div class="card-body-np">
+        <div class="table-wrapper">
+            <table class="mobile-cards">
+                <thead>
+                    <tr>
+                        <th>BOL #</th>
+                        <th>Route Code</th>
+                        <th>Shipper</th>
+                        <th>Consignee</th>
+                        <th>Dates</th>
+                        <th>Weight</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in shipments %}
+                    <tr>
+                        <td><code>{{ s.bol_number or '—' }}</code></td>
+                        <td><strong style="color:var(--accent-blue);">{{ s.route_code }}</strong></td>
+                        <td>{{ s.shipper_name[:30] }}{% if s.shipper_name|length > 30 %}...{% endif %}</td>
+                        <td title="{{ s.consignee_address or '' }}">{{ (s.consignee_name or '—')[:30] }}</td>
+                        <td style="white-space:nowrap;">
+                            <span style="color:var(--accent-green);">{% if s.pickup_date %}{{ s.pickup_date }}{% else %}—{% endif %}</span>
+                            <br><span style="color:var(--text-muted); font-size:0.75rem;">↓</span>
+                            <br>
+                            <span style="color:var(var(--accent-blue));">{% if s.delivery_date %}{{ s.delivery_date }}{% else %}—{% endif %}</span>
+                        </td>
+                        <td>{{ "%.0f"|format(s.total_weight_lbs or 0) }} lbs</td>
+                        <td>
+                            <span class="badge badge-{{ {'draft':'amber','picked_up':'blue','in_transit':'purple','received':'green','delivered':'green','returned':'red','cancelled':'red'}[s.status] or 'blue' }}">
+                                <span class="status-dot {{ {'draft':'amber','picked_up':'blue','in_transit':'purple','received':'green','delivered':'green','returned':'red','cancelled':'red'}[s.status] or 'blue' }}"></span>
+                                {{ s.status|replace('_',' ')|title }}
+                            </span>
+                        </td>
+                        <td>{{ s.created_at[:10] if s.created_at else '—' }}</td>
+                        <td>
+                            <div style="display:flex; gap:0.3rem;">
+                                <a href="{{ url_for('shipment_detail', shipment_id=s.id) }}" class="btn btn-ghost btn-sm" title="View Details"><i class="fas fa-eye"></i></a>
+                                <a href="{{ url_for('print_bol', shipment_id=s.id) }}" target="_blank" class="btn btn-ghost btn-sm" title="Print BOL"><i class="fas fa-print"></i></a>
+                                <button type="button" data-delete-shipment="{{ s.id }}" class="btn btn-ghost btn-sm" style="color:var(--accent-red);" title="Delete"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if not shipments %}
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="fas fa-inbox"></i></div>
+            <h3>No Shipments Yet</h3>
+            <p>Create your first Bill of Lading to get started.</p>
+            <a href="{{ url_for('new_shipment') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Create Your First BOL</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

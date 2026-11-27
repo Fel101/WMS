@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm Load — WMS{% endblock %}
+{% block page_title %}Confirm Load{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('crew_dashboard') }}">Dashboard</a>/Load Confirm{% endblock %}
+
+{% block content %}
+<div style="max-width: 700px; margin: 0 auto;">
+
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <h3 style="margin: 0 0 0.25rem 0; font-size: 1.1rem;">
+            <i class="fas fa-truck-loading" style="color: var(var(--accent-blue));"></i> Confirm Load Completion
+        </h3>
+        {% if shipment %}
+        <form id="confirmForm" method="POST" action="{{ url_for('crew_confirm_load') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.25rem;">
+            BOL #{{ shipment.bol_number }} — Route {{ shipment.route_code }}
+            {% if shipment.consignee_name %}
+            | Destination: <strong>{{ shipment.consignee_name }}</strong>
+            {% endif %}
+        </p>
+
+        <!-- Shipment Summary -->
+        <div style="background: var(var(--bg-raised)); padding: 1rem; border-radius: 8px; margin-bottom: 1.25rem;">
+            <h4 style="margin: 0 0 0.75rem 0; font-size: 0.9rem; color: var(--text-muted);">Shipment Summary</h4>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
+                {% if shipment.pickup_date %}
+                <div><span style="color: var(--text-muted); font-size: 0.8rem;">Pickup Date</span><br><strong>{{ shipment.pickup_date }}</strong></div>
+                {% endif %}
+                {% if shipment.delivery_date %}
+                <div><span style="color: var(--text-muted); font-size: 0.8rem;">Delivery Date</span><br><strong>{{ shipment.delivery_date }}</strong></div>
+                {% endif %}
+                {% if shipment.trailer_number %}
+                <div><span style="color: var(--text-muted); font-size: 0.8rem;">Trailer #</span><br><strong>{{ shipment.trailer_number }}</strong></div>
+                {% endif %}
+                {% if shipment.total_weight_lbs %}
+                <div><span style="color: var(--text-muted); font-size: 0.8rem;">Total Weight</span><br><strong>{{ "%.0f"|format(shipment.total_weight_lbs) }} lbs</strong></div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Items on this shipment -->
+        <h4 style="margin: 0 0 0.75rem 0; font-size: 0.9rem; color: var(--text-muted);">Items Loaded</h4>
+        {% if items %}
+        <div style="background: var(var(--bg-raised)); border-radius: 8px; margin-bottom: 1.25rem; overflow-x: auto;">
+            <table style="width: 100%; font-size: 0.85rem; min-width: 400px;">
+                <thead>
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                        <th style="text-align: left; padding: 0.5rem 0.75rem;">Item</th>
+                        <th style="text-align: center; padding: 0.5rem 0.75rem;">Qty</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr style="border-bottom: 1px solid var(var(--border-medium));">
+                        <td style="padding: 0.5rem 0.75rem;">{{ item.item_name }}{% if item.sku %}<br><span style="color: var(--text-muted); font-size: 0.8rem;">SKU: {{ item.sku }}</span>{% endif %}</td>
+                        <td style="padding: 0.5rem 0.75rem; text-align: center;">{{ item.quantity }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <!-- Notes -->
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+            <label for="load_notes">Notes (optional)</label>
+            <textarea name="notes" id="load_notes" class="form-control" rows="3"
+                placeholder="Any notes about the load..."></textarea>
+        </div>
+
+        <!-- Signature Canvas -->
+        <div style="margin-bottom: 1.25rem;">
+            <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.9rem;">
+                Digital Signature <span style="color: var(--accent-orange);">*</span>
+            </label>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0 0 0.5rem 0;">Sign below to confirm the load was completed:</p>
+            <div style="border: 2px dashed var(--border-color); border-radius: 8px; background: white; position: relative;">
+                <canvas id="signatureCanvas" width="640" height="200"
+                    style="width: 100%; max-width: 640px; cursor: crosshair; display: block;"></canvas>
+            </div>
+            <button type="button" class="btn btn-ghost" id="clearSignatureButton" style="font-size: 0.8rem; padding: 0.3rem 0.75rem; margin-top: 0.5rem;">
+                <i class="fas fa-eraser"></i> Clear Signature
+            </button>
+        </div>
+
+        <!-- Submit -->
+        <input type="hidden" name="shipment_id" value="{{ shipment.id }}">
+        <input type="hidden" name="signature_data" id="signatureData">
+
+        <div style="display: flex; gap: 0.75rem;">
+            <a href="{{ url_for('crew_dashboard') }}" class="btn btn-ghost">Cancel</a>
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-check-circle"></i> Confirm Load
+            </button>
+        </div>
+        </form>
+    </div>
+
+    {% else %}
+    <div style="text-align: center; padding: 2rem;">
+        <i class="fas fa-exclamation-triangle" style="font-size: 2.5rem; color: var(--accent-orange); margin-bottom: 0.75rem;"></i>
+        <h4 style="margin: 0 0 0.5rem 0;">Shipment not found</h4>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">The shipment you're looking for doesn't exist or has been removed.</p>
+        <a href="{{ url_for('crew_dashboard') }}" class="btn btn-primary">Back to Dashboard</a>
+    </div>
+    {% endif %}
+
+</div>
+
+<script src="{{ url_for('static', filename='js/pages/crew-confirm-load.js') }}"></script>
+
+{% endblock %}
