@@ -1,4 +1,14 @@
+import secrets
+import string
+
 from werkzeug.security import generate_password_hash
+
+_TEMP_PASSWORD_CHARS = string.ascii_letters + string.digits
+
+
+def generate_temp_password(length=14):
+    """Random one-time password for a new worker account. Shown once to the admin."""
+    return ''.join(secrets.choice(_TEMP_PASSWORD_CHARS) for _ in range(length))
 
 
 class EmployeeService:
@@ -73,7 +83,7 @@ class EmployeeService:
         ).fetchone():
             username = f"{base_username}.{employee_id}"
 
-        temp_password = f"temp_{last_name.lower()}123"
+        temp_password = generate_temp_password()
         self.db.execute(
             """
             INSERT INTO employee_accounts (employee_id, username, password_hash, role)

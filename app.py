@@ -1783,7 +1783,8 @@ def new_employee():
         first_name = result['first_name']
         last_name = result['last_name']
         username = result['username']
-        flash(f"Employee '{first_name} {last_name}' created. Username: {username}, Temp password: temp_{last_name.lower()}123 — have them change it on first login.", 'success')
+        temp_password = result['temp_password']
+        flash(f"Employee '{first_name} {last_name}' created. Username: {username}, Temp password: {temp_password} — copy it now, it will not be shown again. Have them change it on first login.", 'success')
         return redirect(url_for('employees_list'))
 
     return render_template('new_employee.html')
