@@ -1,5 +1,7 @@
 # Warehouse Management System
 
+I have worked in warehousing and third-party logistics for over 20 years, and I decided to build my own warehouse management system.
+
 A Flask and SQLite application for inventory, shipments, bills of lading, receiving, and trailer load planning. It also includes barcode lookup, role-based accounts, reporting, and database backups.
 
 ## Run locally
